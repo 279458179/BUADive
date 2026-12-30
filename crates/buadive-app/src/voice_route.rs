@@ -1,4 +1,5 @@
 //! Filter only idle, ambiguous final speech, before opening a run or waking the UI.
+use buadive_core::i18n::tr_static as tr_ui;
 use buadive_core::{SteerEvent, SteerSignal, SteerSource, SteeringHub};
 use buadive_voice::audience;
 
@@ -117,7 +118,7 @@ mod tests {
         }
         for text in [
             "Stop!",
-            "Cancel",
+            tr_ui("Cancel"),
             "Hey Skydive",
             "Go to workspace 2",
             "Can you open Firefox?",

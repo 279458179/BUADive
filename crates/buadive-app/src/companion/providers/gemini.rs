@@ -1,5 +1,6 @@
 //! Gemini BYOK provider card, including the free-key request saver.
 
+use buadive_core::i18n::tr_static as tr_ui;
 use super::super::*;
 use super::ByokUi;
 

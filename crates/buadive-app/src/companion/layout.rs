@@ -1,4 +1,5 @@
 //! Responsive companion layout in logical points.
+use buadive_core::i18n::tr_static as tr_ui;
 use super::*;
 
 pub(super) const SIDEBAR: f32 = 240.;
@@ -41,7 +42,7 @@ impl Layout {
             pane = pane.pb(36.);
         } else {
             pane = pane.child(
-                text(if s.voice_ui.listening { "Listening…" } else { "What can I do for you?" })
+                text(if s.voice_ui.listening { tr_ui("Listening…") } else { "What can I do for you?" })
                     .key("home-heading")
                     .font(inter_style(if small { 23. } else { 31. }, 560.))
                     .color(text_primary())
@@ -146,7 +147,7 @@ pub fn navigation(s: &CompanionState) -> El {
         .child(
             item(
                 "mobile-timeline",
-                "Timeline",
+                tr_ui("Timeline"),
                 !s.menu_open && s.tab == ActiveTab::Timeline,
             )
             .on_press(|s: &mut CompanionState| {
@@ -158,7 +159,7 @@ pub fn navigation(s: &CompanionState) -> El {
         .child(
             item(
                 "mobile-settings",
-                "Settings",
+                tr_ui("Settings"),
                 !s.menu_open && s.tab == ActiveTab::Models,
             )
             .on_press(|s: &mut CompanionState| {
@@ -167,7 +168,7 @@ pub fn navigation(s: &CompanionState) -> El {
             }),
         )
         .child(
-            item("mobile-recent", "Recent", s.menu_open)
+            item("mobile-recent", tr_ui("Recent"), s.menu_open)
                 .on_press(|s: &mut CompanionState| s.menu_open = !s.menu_open),
         )
         .child(

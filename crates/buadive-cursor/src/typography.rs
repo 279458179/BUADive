@@ -26,6 +26,67 @@ pub fn inter(semibold: bool) -> Option<&'static Font> {
         .as_ref()
 }
 
+fn is_han(c: char) -> bool {
+    matches!(c as u32, 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF)
+}
+
+/// 系统简体中文字体：Inter 不含汉字，中文界面下所有汉字与中文标点都走这里。
+/// 优先微软雅黑（含粗体），其次黑体、宋体；macOS 用苹方 / 华文黑体；Linux 用 Noto CJK / 文泉驿。
+fn han_fallback(semibold: bool) -> Option<&'static Font> {
+    static REGULAR: OnceLock<Option<Font>> = OnceLock::new();
+    static SEMIBOLD: OnceLock<Option<Font>> = OnceLock::new();
+    let slot = if semibold { &SEMIBOLD } else { &REGULAR };
+    slot.get_or_init(|| {
+        #[cfg(target_os = "macos")]
+        let candidates: &[(&str, u32)] = &[
+            ("/System/Library/Fonts/PingFang.ttc", 0),
+            ("/System/Library/Fonts/STHeiti Medium.ttc", 0),
+            ("/System/Library/Fonts/Hiragino Sans GB.ttc", 0),
+            ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
+        ];
+        #[cfg(windows)]
+        let candidates: &[(&str, u32)] = &[
+            (
+                if semibold {
+                    r"C:\Windows\Fonts\msyhbd.ttc"
+                } else {
+                    r"C:\Windows\Fonts\msyh.ttc"
+                },
+                0,
+            ),
+            (r"C:\Windows\Fonts\msyh.ttc", 0),
+            (r"C:\Windows\Fonts\simhei.ttf", 0),
+            (r"C:\Windows\Fonts\simsun.ttc", 0),
+            (r"C:\Windows\Fonts\malgun.ttf", 0),
+        ];
+        #[cfg(not(any(target_os = "macos", windows)))]
+        let candidates: &[(&str, u32)] = &[
+            ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
+            ("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", 0),
+            ("/usr/share/fonts/opentype/noto/NotoSansCJKsc-Regular.otf", 0),
+            ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
+            ("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", 0),
+        ];
+        for &(path, collection_index) in candidates {
+            let Ok(bytes) = std::fs::read(path) else {
+                continue;
+            };
+            let settings = FontSettings {
+                collection_index,
+                ..FontSettings::default()
+            };
+            let Ok(font) = Font::from_bytes(bytes, settings) else {
+                continue;
+            };
+            if font.lookup_glyph_index('中') != 0 && font.lookup_glyph_index('文') != 0 {
+                return Some(font);
+            }
+        }
+        None
+    })
+    .as_ref()
+}
+
 /// System fallback font for Korean / CJK scripts missing from Inter.
 fn cjk_fallback(semibold: bool) -> Option<&'static Font> {
     static REGULAR: OnceLock<Option<Font>> = OnceLock::new();
@@ -339,9 +400,23 @@ fn face_for<'a>(primary: &'a Font, ch: char) -> (&'a Font, bool) {
             }
         }
     } else {
+        if is_han(ch) {
+            if let Some(fb) = han_fallback(semibold) {
+                if fb.lookup_glyph_index(ch) != 0 {
+                    return (fb, true);
+                }
+            }
+        }
         if let Some(fb) = cjk_fallback(semibold) {
             if fb.lookup_glyph_index(ch) != 0 {
                 return (fb, true);
+            }
+        }
+        if is_han(ch) {
+            if let Some(fb) = han_fallback(false) {
+                if fb.lookup_glyph_index(ch) != 0 {
+                    return (fb, true);
+                }
             }
         }
         if let Some(fb) = arabic_fallback() {
@@ -472,6 +547,34 @@ mod tests {
         if let Some(fb) = arabic_fallback() {
             assert_ne!(fb.lookup_glyph_index('\u{FEFB}'), 0);
         }
+    }
+
+    #[cfg(any(target_os = "macos", windows))]
+    #[test]
+    fn renders_chinese_han_via_system_fallback() {
+        for bold in [false, true] {
+            let primary = inter(bold).unwrap();
+            let (face, used_fb) = face_for(primary, '中');
+            assert!(used_fb, "Chinese should resolve via system Han fallback font");
+            assert_ne!(face.lookup_glyph_index('中'), 0);
+            assert_ne!(face.lookup_glyph_index('文'), 0);
+            let (metrics, bitmap) = face.rasterize('中', 24.0);
+            assert!(metrics.width > 0 && metrics.height > 0);
+            assert!(bitmap.iter().any(|&b| b > 128));
+        }
+        let mut pixmap = Pixmap::new(520, 60).unwrap();
+        draw_text(
+            &mut pixmap,
+            inter(false).unwrap(),
+            "打开计算器 Open Calculator",
+            20.0,
+            12,
+            38,
+            (240, 240, 245),
+        );
+        assert!(pixmap.pixels().iter().any(|p| p.alpha() > 200));
+        let w = measure_text("打开计算器", 20., inter(false));
+        assert!(w > 60.0 && w < 140.0, "Han width looks wrong: {w}");
     }
 
     #[cfg(any(target_os = "macos", windows))]

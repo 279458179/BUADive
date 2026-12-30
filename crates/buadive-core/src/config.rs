@@ -331,6 +331,7 @@ fn default_voice_paths() -> [String; 3] {
     let base = crate::paths::local_data_root().unwrap_or_default();
     let pack = base.join("BUADive-Computer").join("voice-0.6");
     let cohere_pack = pack.join("cohere-transcribe-2.0-nano-Q4_K_M.gguf");
+    let qwen3_pack = pack.join(SpeechModel::Qwen3Asr.file_name());
     let moonshine_pack = pack.join("moonshine-streaming-medium-Q8_0.gguf");
     let legacy_model = pack.join("nemotron-3.5-asr-streaming-0.6b-Q5_K_M.gguf");
     let vad = pack.join("silero_vad.onnx");
@@ -349,7 +350,16 @@ fn default_voice_paths() -> [String; 3] {
     } else {
         dll.to_string_lossy().into_owned()
     };
-    let stt_model_path = if let Some(cohere) = find_cohere_2_nano() {
+    // 中文界面默认使用 Qwen3-ASR（支持普通话/粤语等 52 种语言与方言）；其他语言沿用 Cohere 2 Nano。
+    let stt_model_path = if crate::i18n::is_chinese() {
+        if let Some(qwen) = SpeechModel::Qwen3Asr.installed_path() {
+            qwen
+        } else if let Some(cohere) = find_cohere_2_nano() {
+            cohere
+        } else {
+            qwen3_pack.to_string_lossy().into_owned()
+        }
+    } else if let Some(cohere) = find_cohere_2_nano() {
         cohere
     } else if let Some(ms) = find_moonshine_medium() {
         ms
@@ -465,7 +475,7 @@ impl SpeechModel {
             Self::Cohere2Nano => "14 languages",
             Self::Moonshine => "English",
             Self::GigaAm => "Russian + English",
-            Self::Qwen3Asr => "Indonesian + English",
+            Self::Qwen3Asr => "Chinese + 52 languages",
             Self::WhisperUrdu => "Urdu",
             Self::ParakeetUltra => "Romanian + 24 languages",
         }
@@ -476,7 +486,7 @@ impl SpeechModel {
             Self::Cohere2Nano => "Cohere Transcribe 2 Nano (14 languages)",
             Self::Moonshine => "Moonshine Medium (English)",
             Self::GigaAm => "GigaAM v4 (Russian + English)",
-            Self::Qwen3Asr => "Qwen3-ASR (Indonesian + English)",
+            Self::Qwen3Asr => "Qwen3-ASR (Chinese + 52 languages)",
             Self::WhisperUrdu => "Whisper Small (Urdu)",
             Self::ParakeetUltra => "Parakeet Ultra (Romanian + 24 languages)",
         }
@@ -487,7 +497,7 @@ impl SpeechModel {
             Self::Cohere2Nano => "Cohere 2 (14 lang)",
             Self::Moonshine => "Moonshine (EN)",
             Self::GigaAm => "GigaAM (RU+EN)",
-            Self::Qwen3Asr => "Qwen3 (ID+EN)",
+            Self::Qwen3Asr => "Qwen3 (ZH+EN)",
             Self::WhisperUrdu => "Urdu (PK)",
             Self::ParakeetUltra => "Parakeet (25 lang)",
         }
@@ -762,6 +772,13 @@ pub struct AppConfig {
     #[serde(default)]
     pub jev_navigation: bool,
     pub byok: ByokConfig,
+    /// 界面语言："auto"（跟随系统，中文系统→简体中文）/ "zh-CN" / "en"
+    #[serde(default = "default_ui_language")]
+    pub ui_language: String,
+}
+
+pub fn default_ui_language() -> String {
+    "auto".to_string()
 }
 
 impl Default for AppConfig {
@@ -810,6 +827,7 @@ impl Default for AppConfig {
             #[cfg(target_os = "linux")]
             jev_navigation: false,
             byok: ByokConfig::default(),
+            ui_language: default_ui_language(),
         }
     }
 }

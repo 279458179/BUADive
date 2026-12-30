@@ -214,6 +214,15 @@ pub const ON_SCREEN_ANSWERS: &str = r#"
 - QUIET: when you did what was asked and the user can see it on screen (opened or switched to an app, site, tab or file, clicked, typed, scrolled, played, paused, highlighted), put "quiet":true before the text: {"quiet":true,"done":"Opened GitHub"}, or in a batch {"tool":"done","args":{"quiet":true,"summary":"Opened GitHub"}}. The text is then kept in the history and not shown. Never use quiet for an answer or information the user asked for, for a result they cannot see (such as a file saved in the background or text copied), or when anything failed, is unconfirmed or differs from the request.
 - LENGTH: any other `done` text is written over the user's screen, so use as few words as possible. For a question: just the answer, usually under 20 words. Explain in at most two short sentences. Do not repeat the question, describe your steps, add background nobody asked for, offer more help or use markdown. Write more only when the user asks for detail, a list or steps, or when a short answer would mislead. Always say so if something failed or is unfinished."#;
 
+/// 中文界面下追加给模型的规则：界面文案用简体中文，工具名 / JSON 键 / 屏幕元素名保持原样。
+pub const CHINESE_REPLY_RULE: &str = r#"
+LANGUAGE (简体中文界面):
+- 用户正在使用简体中文版。所有用户可见的文字（"thought" 里的短句、"done" 里的结果与回答）一律用简体中文，除非用户明确使用其他语言。
+- 工具名、JSON 键名、屏幕上的元素名称（name / id）保持原样，不要翻译成中文。
+- 用户用中文说出应用名或指令时，对应到屏幕上的实际元素：微信=WeChat、记事本=Notepad、计算器=Calculator、画图=Paint、设置=Settings、文件资源管理器=File Explorer、任务管理器=Task Manager、浏览器=Chrome/Edge、命令提示符/终端=Terminal、剪映=CapCut/剪映。
+- 用户说"发送/发布/提交/支付/购买/删除/清空/卸载"等属于有后果的操作：只在最终确认的指令上执行，不要根据半句话提前点击。
+- 用户口述内容（如"输入早上好各位"）要按用户的原话逐字输入，不要翻译、不要改成英文或网址。"#;
+
 fn desktop_rules() -> &'static str {
     if cfg!(windows) {
         r#"
@@ -230,14 +239,27 @@ fn both_planners_know_start_search() {
 }
 
 pub fn system_prompt() -> &'static str {
-    static TEXT: LazyLock<String> = LazyLock::new(|| localized(SYSTEM_PROMPT, SYSTEM_ON_MAC) + desktop_rules());
+    static TEXT: LazyLock<String> = LazyLock::new(|| {
+        localized(SYSTEM_PROMPT, SYSTEM_ON_MAC) + desktop_rules() + zh_rule()
+    });
     &TEXT
+}
+
+/// 界面语言为中文时返回 ::CHINESE_REPLY_RULE，否则为空串。
+fn zh_rule() -> &'static str {
+    if buadive_core::i18n::is_chinese() {
+        CHINESE_REPLY_RULE
+    } else {
+        ""
+    }
 }
 
 /// Compact ~420-token Core Action Kernel (Dive 5 Phase D5.0) — byte-identical prefix for fast TTFT
 /// and prompt-cache reuse across all platforms (Windows, macOS, Linux).
 pub fn core_system_prompt() -> &'static str {
-    static TEXT: LazyLock<String> = LazyLock::new(|| localized(CORE_KERNEL, SYSTEM_ON_MAC) + desktop_rules());
+    static TEXT: LazyLock<String> = LazyLock::new(|| {
+        localized(CORE_KERNEL, SYSTEM_ON_MAC) + desktop_rules() + zh_rule()
+    });
     &TEXT
 }
 
@@ -246,22 +268,22 @@ pub fn core_system_prompt() -> &'static str {
 pub fn lazy_app_addendum(proc_name: &str, win_title: &str, goal: &str) -> String {
     let hay = format!("{} {} {}", proc_name, win_title, goal).to_ascii_lowercase();
     let mut parts: Vec<&'static str> = Vec::new();
-    if hay.contains("mspaint") || hay.contains("ms paint") || hay.contains("paint") {
+    if hay.contains("mspaint") || hay.contains("ms paint") || hay.contains("paint") || hay.contains("画图") {
         parts.push(ADDENDUM_PAINT);
     }
-    if hay.contains("excalidraw") || hay.contains("figma") || hay.contains("miro") || hay.contains("draw.io") || hay.contains("canvas") {
+    if hay.contains("excalidraw") || hay.contains("figma") || hay.contains("miro") || hay.contains("draw.io") || hay.contains("canvas") || hay.contains("画布") {
         parts.push(ADDENDUM_CANVAS);
     }
-    if hay.contains("blender") || hay.contains("3d model") {
+    if hay.contains("blender") || hay.contains("3d model") || hay.contains("三维") || hay.contains("建模") {
         parts.push(ADDENDUM_BLENDER);
     }
-    if hay.contains("google docs") || hay.contains("docs.google") || hay.contains("docs.new") || hay.contains("essay") {
+    if hay.contains("google docs") || hay.contains("docs.google") || hay.contains("docs.new") || hay.contains("essay") || hay.contains("腾讯文档") || hay.contains("飞书文档") || hay.contains("在线文档") {
         parts.push(ADDENDUM_DOCS);
     }
-    if hay.contains("whatsapp") {
+    if hay.contains("whatsapp") || hay.contains("微信") || hay.contains("wechat") {
         parts.push(ADDENDUM_WHATSAPP);
     }
-    if hay.contains("krillion") || hay.contains("chess") || hay.contains("tetris") || hay.contains("falling") {
+    if hay.contains("krillion") || hay.contains("chess") || hay.contains("tetris") || hay.contains("falling") || hay.contains("国际象棋") || hay.contains("俄罗斯方块") || hay.contains("小游戏") {
         parts.push(ADDENDUM_GAMES);
     }
     parts.join("\n")

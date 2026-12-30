@@ -1,3 +1,4 @@
+use buadive_core::i18n::tr_static as tr_ui;
 use super::*;
 
 pub(super) fn build_custom_titlebar(s: &CompanionState, leading: f32, trailing: f32) -> El {
@@ -23,7 +24,7 @@ pub(super) fn build_custom_titlebar(s: &CompanionState, leading: f32, trailing: 
             .fill(text_primary().alpha(0.14))
             .border(1.0, text_primary().alpha(0.55))
             .child(
-                text("Recording shortcut · Press keys (Esc to cancel)")
+                text(tr_ui("Recording shortcut · Press keys (Esc to cancel)"))
                     .font(inter_style(10.5, 500.0).lh(13.0))
                     .color(text_primary()),
             )
@@ -43,11 +44,11 @@ pub(super) fn build_custom_titlebar(s: &CompanionState, leading: f32, trailing: 
             .fill(warning_color().alpha(0.12))
             .hover(warning_color().alpha(0.22))
             .role("button")
-            .label("Stop execution and mic")
+            .label(tr_ui("Stop execution and mic"))
             .on_press(|s: &mut CompanionState| s.stop_active())
             .child(icon(&ICON_STOP, 11.).color(warning_color()))
             .child(
-                text("Stop")
+                text(tr_ui("Stop"))
                     .font(inter_style(12., 560.).lh(15.))
                     .color(warning_color()),
             )
@@ -81,15 +82,15 @@ pub(super) fn build_custom_titlebar(s: &CompanionState, leading: f32, trailing: 
     #[cfg(not(target_os = "macos"))]
     bar
         .child(
-            win_btn("win-min", &ICON_WIN_MIN, bg_hover(), "Minimize")
+            win_btn("win-min", &ICON_WIN_MIN, bg_hover(), tr_ui("Minimize"))
                 .on_press(|_: &mut CompanionState, tx: &mut Tx| tx.minimize()),
         )
         .child(
-            win_btn("win-max", &ICON_WIN_MAX, bg_hover(), "Maximize")
+            win_btn("win-max", &ICON_WIN_MAX, bg_hover(), tr_ui("Maximize"))
                 .on_press(|_: &mut CompanionState, tx: &mut Tx| tx.toggle_maximized()),
         )
         .child(
-            win_btn("win-close", &ICON_WIN_CLOSE, Color::srgb(0xB91C1C), "Close")
+            win_btn("win-close", &ICON_WIN_CLOSE, Color::srgb(0xB91C1C), tr_ui("Close"))
                 .on_press(|s: &mut CompanionState, tx: &mut Tx| {
                     // `close_window` skips the close-request hook, so check here as well.
                     if !s.hide_to_tray(crate::notch::tray_ready()) {
@@ -105,7 +106,7 @@ pub(super) fn build_sidebar(s: &CompanionState, k: &Kit, blurred: bool, has_titl
     });
     let brand = row().key("sidebar-brand").w_full().px(20.).gap(9.).items_center()
         .child(crate::art::sidebar_mark(34.))
-        .child(text("BUA Dive").font(inter_style(18., 620.).lh(24.)).color(text_primary()))
+        .child(text(tr_ui("BUA Dive")).font(inter_style(18., 620.).lh(24.)).color(text_primary()))
         .child(pill_badge(APP_SHORT_VERSION, text_muted()));
     let brand = if has_titlebar {
         // Preserve the logo center and navigation position below the 34-point strip.
@@ -159,22 +160,22 @@ pub(super) fn build_sidebar(s: &CompanionState, k: &Kit, blurred: bool, has_titl
             }
             s.fresh_session = true;
             s.details = false;
-            s.toast = Some("Next command starts a new session. Saved memory stays available.".into());
+            s.toast = Some(tr_ui("Next command starts a new session. Saved memory stays available.").into());
         })
         .child(icon(&ICON_NEW, 17.).color(accent()))
-        .child(text("New session").font(inter_style(14., 560.)).color(accent()));
+        .child(text(tr_ui("New session")).font(inter_style(14., 560.)).color(accent()));
 
     let nav = col()
         .w_full()
         .px(12.)
         .gap(3.)
         .child(new_session.mb(6.))
-        .child(nav_item("Timeline", &ICON_TIMELINE, ActiveTab::Timeline, "nav-timeline"))
-        .child(nav_item("Settings", &ICON_MODELS, ActiveTab::Models, "nav-models"));
+        .child(nav_item(tr_ui("Timeline"), &ICON_TIMELINE, ActiveTab::Timeline, "nav-timeline"))
+        .child(nav_item(tr_ui("Settings"), &ICON_MODELS, ActiveTab::Models, "nav-models"));
 
     let mut runs_list = col().w_full().gap(4.);
     if s.runs.is_empty() {
-        runs_list = runs_list.child(text("Your tasks will appear here.")
+        runs_list = runs_list.child(text(tr_ui("Your tasks will appear here."))
             .font(inter_style(13., 420.).lh(18.)).color(text_dim()).wrap().px(11.).py(6.));
     }
     for run in s.runs.iter().rev().take(24) {
@@ -206,17 +207,17 @@ pub(super) fn build_sidebar(s: &CompanionState, k: &Kit, blurred: bool, has_titl
     }
 
     let shortcut = if s.recording_hotkey {
-        "Press keys…".to_string()
+        tr_ui("Press keys…").to_string()
     } else {
         s.cfg_snapshot.hotkeys.toggle_notch.replace('+', " + ")
     };
     let shortcut_button = row().key("footer-hotkey-recorder").w_full()
         .h(40.).px(10.).gap(10.).radius(9.).items_center().hover(bg_hover())
         .role("button").label("Change microphone shortcut")
-        .help("Record a new shortcut. Press Esc to cancel.")
+        .help(tr_ui("Record a new shortcut. Press Esc to cancel."))
         .on_press(|s: &mut CompanionState| s.start_recording_hotkey())
         .child(icon(&ICON_MIC, 17.).color(if s.voice_ui.listening { accent() } else { text_muted() }))
-        .child(text("Voice").font(inter_style(13., 500.)).color(text_muted()))
+        .child(text(tr_ui("Voice")).font(inter_style(13., 500.)).color(text_muted()))
         .child(el().grow(1.))
         .child(row().px(7.).py(4.).radius(6.).shrink().min_w(0.)
             .fill(text_primary().alpha(0.055)).border(1., text_primary().alpha(0.08))
@@ -242,14 +243,14 @@ pub(super) fn build_sidebar(s: &CompanionState, k: &Kit, blurred: bool, has_titl
             }
         })
         .child(icon(&ICON_FEEDBACK, 15.5).color(text_muted()))
-        .child(text("Feedback / Complaints").truncate().font(inter_style(12.5, 500.).lh(16.)).color(text_muted()))
+        .child(text(tr_ui("Feedback / Complaints")).truncate().font(inter_style(12.5, 500.).lh(16.)).color(text_muted()))
         .child(el().grow(1.))
         .child(icon(&ICON_EXTERNAL, 13.).color(text_dim()));
 
     let mut footer = col().w_full().px(12.).pt(8.).pb(12.).gap(5.)
         .border_sides([1., 0., 0., 0.], text_primary().alpha(0.07));
     if crate::updates::ready() {
-        footer = footer.child(Button::new("Update ready")
+        footer = footer.child(Button::new(tr_ui("Update ready"))
             .on_press(|s: &mut CompanionState| {
                 s.menu_open = false;
                 s.tab = ActiveTab::Models;
@@ -273,7 +274,7 @@ pub(super) fn build_sidebar(s: &CompanionState, k: &Kit, blurred: bool, has_titl
         .children(titlebar)
         .child(brand)
         .child(nav)
-        .child(text("Recent activity").px(23.).pt(24.).pb(9.)
+        .child(text(tr_ui("Recent activity")).px(23.).pt(24.).pb(9.)
             .font(inter_style(12.5, 520.).lh(17.)).color(text_dim()))
         .child(
             runs_list
@@ -289,7 +290,7 @@ pub(super) fn build_sidebar(s: &CompanionState, k: &Kit, blurred: bool, has_titl
 pub(super) fn ultra_fast_switch(s: &CompanionState, k: &Kit, key: &'static str) -> El {
     Switch::new(s.cfg_snapshot.ultra_fast_mode)
         .key(key)
-        .label("Ultra-fast mode")
+        .label(tr_ui("Ultra-fast mode"))
         .hide_label()
         .track_on_color(Color::srgb(0x96969E))
         .on_toggle(CompanionState::toggle_ultra_fast)
@@ -305,5 +306,5 @@ pub(super) fn ultra_shortcut(s: &CompanionState, k: &Kit, key: &'static str) -> 
         .child(row().pin(Some(10.), Some(0.), None, Some(0.)).items_center().gap(10.)
             .a11y_hidden()
             .child(icon(&ICON_BOLT, 17.).color(ink))
-            .child(text("Ultra-fast").font(inter_style(13., 500.)).color(ink)))
+            .child(text(tr_ui("Ultra-fast")).font(inter_style(13., 500.)).color(ink)))
 }

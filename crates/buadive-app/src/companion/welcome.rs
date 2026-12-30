@@ -1,3 +1,4 @@
+use buadive_core::i18n::tr_static as tr_ui;
 use super::*;
 
 pub(super) fn speech_label(model: SpeechModel) -> &'static str {
@@ -51,16 +52,16 @@ pub(super) fn welcome(s: &CompanionState, page: usize, k: &Kit, window: (f32, f3
             let fade = ((t - 0.84) / 0.52).clamp(0., 1.);
             center = center.child(crate::art::light(content_width.min(600.), light))
                 .child(crate::art::signature(write))
-                .child(text("BUA Dive").font(inter_style(if small { 42. } else { 54. }, 610.).lh(62.)).color(text_primary()).opacity(fade))
-                .child(note("Speak or type a task. You can step in at any time.").opacity(fade))
+                .child(text(tr_ui("BUA Dive")).font(inter_style(if small { 42. } else { 54. }, 610.).lh(62.)).color(text_primary()).opacity(fade))
+                .child(note(tr_ui("Speak or type a task. You can step in at any time.")).opacity(fade))
                 .child(el().h(16.))
-                .child(next("Get started", "intro-go", 1));
+                .child(next(tr_ui("Get started"), "intro-go", 1));
         }
         1 => {
             center = center.child(crate::art::light(content_width.min(470.), 1.))
-                .child(heading("Set up voice input"))
+                .child(heading(tr_ui("Set up voice input")))
                 .child(note("Choose a language for local transcription. You can also continue with text."))
-                .child(note("Your chosen model receives commands and screen context."))
+                .child(note(tr_ui("Your chosen model receives commands and screen context.")))
                 .child(el().h(6.))
                 .child(
                     speech_options(s, k, "welcome-speech-model", small),
@@ -68,7 +69,7 @@ pub(super) fn welcome(s: &CompanionState, page: usize, k: &Kit, window: (f32, f3
                 .child(el().h(6.))
                 .child(voice_setup(s, k))
                 .child(el().h(8.))
-                .child(next(if s.voice_ui.ready { "Continue" } else { "Continue with text" }, "voice-next", 2));
+                .child(next(if s.voice_ui.ready { tr_ui("Continue") } else { tr_ui("Continue with text") }, "voice-next", 2));
         }
         _ => {
             let mut choices = if small { col() } else { row() }.gap(10.).items_center();
@@ -76,10 +77,10 @@ pub(super) fn welcome(s: &CompanionState, page: usize, k: &Kit, window: (f32, f3
                 choices = choices.child(providers::provider_button(s, provider, k, "welcome"));
             }
             let selected = s.providers.iter().find(|p| p.kind == s.cfg_snapshot.provider && p.installed);
-            center = center.child(logo(84.)).child(heading("You’re in control."))
+            center = center.child(logo(84.)).child(heading(tr_ui("You’re in control.")))
                 .child(note(&format!("{} toggles the microphone. {} ends the task.", s.cfg_snapshot.hotkeys.toggle_notch,
-                    if s.cfg_snapshot.hide_notch { "Esc" } else { "Stop on the notch" })))
-                .child(note("Try saying “Open YouTube” or type a task."))
+                    if s.cfg_snapshot.hide_notch { tr_ui("Esc") } else { tr_ui("Stop on the notch") })))
+                .child(note(tr_ui("Try saying “Open YouTube” or type a task.")))
                 .child(el().h(12.))
                 .child(note(&format!("{}  ·  {}", s.cfg_snapshot.model_pill_label(),
                     match selected {
@@ -92,9 +93,9 @@ pub(super) fn welcome(s: &CompanionState, page: usize, k: &Kit, window: (f32, f3
                     .w(content_width.min(560.)).wrap().align(rune::Align::Center)
                     .font(inter_style(13., 420.).lh(19.)).color(text_muted()))
                 .child(row().w_full().flex_wrap().gap(12.).center()
-                    .child(Button::new("Choose model").variant(ButtonVariant::Neutral).control_size(ControlSize::Large)
+                    .child(Button::new(tr_ui("Choose model")).variant(ButtonVariant::Neutral).control_size(ControlSize::Large)
                         .on_press(|s: &mut CompanionState| s.finish_setup(true)).build(k).key("choose-model"))
-                    .child(Button::new("Open BUA Dive").variant(ButtonVariant::Contrast).control_size(ControlSize::Large)
+                    .child(Button::new(tr_ui("Open BUA Dive")).variant(ButtonVariant::Contrast).control_size(ControlSize::Large)
                         .on_press(|s: &mut CompanionState| s.finish_setup(false)).build(k).key("finish")));
         }
     }
@@ -112,7 +113,7 @@ pub(super) fn welcome(s: &CompanionState, page: usize, k: &Kit, window: (f32, f3
             .child(Button::new("Back").variant(ButtonVariant::GhostMuted).disabled(page == 0)
                 .on_press(move |s: &mut CompanionState| s.setup_page = Some(page.saturating_sub(1)))
                 .build(k).key("intro-back").opacity(if page == 0 { 0. } else { 1. }))
-            .child(Button::new("Skip setup").variant(ButtonVariant::GhostMuted)
+            .child(Button::new(tr_ui("Skip setup")).variant(ButtonVariant::GhostMuted)
                 .on_press(|s: &mut CompanionState| s.finish_setup(false)).build(k).key("intro-skip")))
         .child(center).child(dots)
 }
@@ -126,7 +127,7 @@ pub(super) fn welcome_note(providers: &[ProviderStatus]) -> String {
     if !updates.is_empty() {
         updates.join("\n")
     } else if offered().all(|p| p.installed) {
-        "Sign in with your own account.".into()
+        tr_ui("Sign in with your own account.").into()
     } else {
         format!("{} Sign in with your own account.", crate::dependencies::INSTALL_NOTE)
     }
@@ -221,7 +222,7 @@ pub(super) fn startup_notice(provider: &ProviderKind, (width, height): (f32, f32
     let mut copy = col().grow(1.).shrink().min_w(0.).gap(2.)
         .child(text(title.clone()).truncate().font(inter_style(13.5, 560.).lh(18.)).color(text_primary()));
     if !compact {
-        copy = copy.child(text("The first launch can take a few seconds.")
+        copy = copy.child(text(tr_ui("The first launch can take a few seconds."))
             .truncate().font(inter_style(12.5, 430.).lh(17.)).color(text_muted()));
     }
     row().key("cli-startup").role("status").label(title)
@@ -265,13 +266,13 @@ pub(super) fn voice_setup(s: &CompanionState, k: &Kit) -> El {
                         .build(k)
                         .key("upgrade-cohere2"),
                 )
-                .child(field_label("Cohere supports 14 languages and runs locally."));
+                .child(field_label(tr_ui("Cohere supports 14 languages and runs locally.")));
         }
         return panel;
     }
     if s.voice_ui.last_error.is_none() && (s.voice_ui.backend_label.starts_with("Initializing")
         || s.voice_ui.backend_label.starts_with("Loading")) {
-        return panel.child(field_label("Checking speech files…"));
+        return panel.child(field_label(tr_ui("Checking speech files…")));
     }
     if let Some(error) = &s.setup_error {
         panel = panel.child(text(error.clone()).w_full().max_w(440.).wrap().color(warning_color()));

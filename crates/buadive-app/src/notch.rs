@@ -1,3 +1,4 @@
+use buadive_core::i18n::tr_static as tr_ui;
 use anyhow::{anyhow, Result};
 use buadive_agent::{AgentHarness, harness::{Activity, LiveStatus}};
 use buadive_core::{AppConfig, NotchMode, SteeringHub};
@@ -471,7 +472,9 @@ fn is_compact_output_visible(
     let trimmed = output_text.trim();
     if trimmed.is_empty()
         || trimmed.eq_ignore_ascii_case("Cancelled by user.")
+        || trimmed.eq_ignore_ascii_case(tr_ui("Cancelled by user."))
         || trimmed.eq_ignore_ascii_case("Stopped by user.")
+        || trimmed.eq_ignore_ascii_case(tr_ui("Stopped by user."))
     {
         return false;
     }
@@ -1036,7 +1039,7 @@ fn resolve_speech_text(
     stop_flash_until: Option<Instant>,
 ) -> String {
     if stop_flash_until.is_some_and(|until| Instant::now() < until) {
-        return "Stopped".to_string();
+        return tr_ui("Stopped").to_string();
     }
     if !voice.partial_transcript.is_empty() {
         voice.partial_transcript.clone()
@@ -1047,7 +1050,7 @@ fn resolve_speech_text(
     } else if !live.goal.is_empty() {
         live.goal.clone()
     } else if voice.listening {
-        "Listening…".to_string()
+        tr_ui("Listening…").to_string()
     } else {
         String::new()
     }
@@ -1090,7 +1093,7 @@ fn render_and_present(hwnd: Window) {
         .harness
         .providers
         .startup_status_for(&active_provider)
-        .or_else(|| voice.reloading.then(|| "Loading speech model…".to_string()));
+        .or_else(|| voice.reloading.then(|| tr_ui("Loading speech model…").to_string()));
     let compact_output_visible = is_compact_output_visible(
         &live.output_text,
         live.output_updated_at,
@@ -1183,7 +1186,7 @@ fn resolve_compact_phase<'a>(rows: &'a NotchRows<'a>) -> (CompactPhase, &'a str,
             Activity::StartingCli => {
                 let lbl = rows.cli_startup.unwrap_or_else(|| {
                     if rows.thinking.contains("agy") {
-                        "Starting agy acp…"
+                        tr_ui("Starting agy acp…")
                     } else if rows.thinking.contains("Codex") {
                         "Starting Codex CLI…"
                     } else if rows.thinking.contains("Claude") {
@@ -1192,13 +1195,13 @@ fn resolve_compact_phase<'a>(rows: &'a NotchRows<'a>) -> (CompactPhase, &'a str,
                         "Starting CLI…"
                     }
                 });
-                (CompactPhase::StartingCli, lbl, "First start".into())
+                (CompactPhase::StartingCli, lbl, tr_ui("First start").into())
             }
             Activity::Thinking => {
                 // Only the public, user-facing plan is published in LiveStatus.
                 let plan = rows.thinking.lines().map(str::trim).find(|s| !s.is_empty())
                     .filter(|s| !s.starts_with("Planning the next step with ") && !s.starts_with("First-time CLI startup"));
-                (CompactPhase::Thinking, plan.unwrap_or("Planning the next step"), String::new())
+                (CompactPhase::Thinking, plan.unwrap_or(tr_ui("Planning the next step")), String::new())
             }
             Activity::Verifying => (CompactPhase::Verifying, "Checking the result", String::new()),
             Activity::Acting | Activity::Reading | Activity::Watching => {
@@ -1215,8 +1218,8 @@ fn resolve_compact_phase<'a>(rows: &'a NotchRows<'a>) -> (CompactPhase, &'a str,
         };
     }
     if rows.reading_aloud {
-        let hint = if rows.listening || rows.monitoring { "Say “quiet” to stop" } else { "" };
-        return (CompactPhase::Speaking, "Reading aloud", hint.into());
+        let hint = if rows.listening || rows.monitoring { tr_ui("Say “quiet” to stop") } else { "" };
+        return (CompactPhase::Speaking, tr_ui("Reading aloud"), hint.into());
     }
     if rows.speaking {
         #[cfg(target_os = "linux")]
@@ -1227,21 +1230,21 @@ fn resolve_compact_phase<'a>(rows: &'a NotchRows<'a>) -> (CompactPhase, &'a str,
         } else {
             String::new()
         };
-        return (CompactPhase::Speaking, "Speaking", sub);
+        return (CompactPhase::Speaking, tr_ui("Speaking"), sub);
     }
     if let Some(cli) = rows.cli_startup {
-        return (CompactPhase::StartingCli, cli, "First start".into());
+        return (CompactPhase::StartingCli, cli, tr_ui("First start").into());
     }
     if let Some(net) = rows.network_badge {
         return (CompactPhase::NetworkAlert, net, String::new());
     }
     if rows.listening {
-        return (CompactPhase::Listening, "Listening", String::new());
+        return (CompactPhase::Listening, tr_ui("Listening"), String::new());
     }
     if !rows.output.trim().is_empty() {
-        return (CompactPhase::Done, "Done", rows.output.trim().replace('\n', " "));
+        return (CompactPhase::Done, tr_ui("Done"), rows.output.trim().replace('\n', " "));
     }
-    (CompactPhase::Listening, if rows.monitoring { "Standby" } else { "Muted" }, String::new())
+    (CompactPhase::Listening, if rows.monitoring { tr_ui("Standby") } else { tr_ui("Muted") }, String::new())
 }
 
 /// Smooth ping-pong cycle in `[0.0, 1.0]` driven by `keyframe::ease`.
@@ -1517,7 +1520,7 @@ fn paint_compact_notch(
     if rows.typing_active || !rows.draft.is_empty() {
         if let Some(fr) = face_reg {
             let (shown, col) = if rows.draft.is_empty() {
-                ("Control computer".to_string(), scale_rgb((146, 160, 182), alpha_f))
+                (tr_ui("Control computer").to_string(), scale_rgb((146, 160, 182), alpha_f))
             } else {
                 (truncate_tail(rows.draft, fr, primary_px, max_text_w - 4.0 * scale), scale_rgb((244, 246, 250), alpha_f))
             };
@@ -1607,7 +1610,7 @@ fn paint_compact_notch(
         }
         if let Some(fb) = face_bold {
             let hide_px = 10.2 * scale;
-            let hw = buadive_cursor::typography::measure_text("Hide", hide_px, Some(fb));
+            let hw = buadive_cursor::typography::measure_text(tr_ui("Hide"), hide_px, Some(fb));
             let hx = ((hx0 + hx1) * 0.5 * scale - hw * 0.5) as i32;
             let hy = (((hy0 + hy1) * 0.5 + 3.4) * scale) as i32;
             let col = if hovered_hide {
@@ -1615,7 +1618,7 @@ fn paint_compact_notch(
             } else {
                 scale_rgb((186, 186, 194), out_alpha)
             };
-            draw_text(&mut frame, fb, "Hide", hide_px, hx, hy, col);
+            draw_text(&mut frame, fb, tr_ui("Hide"), hide_px, hx, hy, col);
         }
 
         // Wrapped monochrome agent reply text
@@ -1633,9 +1636,9 @@ fn paint_compact_notch(
                 let baseline = ((lh - 11.) * scale) as i32;
                 let number = format!("{} / {pages}", page + 1);
                 for (label, x, enabled) in [
-                    ("Previous", 16., page > 0),
+                    (tr_ui("Previous"), 16., page > 0),
                     (number.as_str(), lw / 2. - 14., false),
-                    ("Next", lw - 45., page + 1 < pages),
+                    (tr_ui("Next"), lw - 45., page + 1 < pages),
                 ] {
                     let color = if enabled { (239, 239, 241) } else { (133, 133, 142) };
                     draw_text(&mut frame, fr, label, px, (x * scale) as i32, baseline, scale_rgb(color, out_alpha));
@@ -1901,13 +1904,13 @@ fn paint_notch(
             Activity::Idle => ("Working".to_string(), 1),
         }
     } else if rows.speaking {
-        ("Speaking".to_string(), 0)
+        (tr_ui("Speaking").to_string(), 0)
     } else if let Some(cli) = rows.cli_startup {
         (cli.to_string(), 1usize)
     } else if let Some(net_badge) = rows.network_badge {
         (net_badge.to_string(), 1usize)
     } else if rows.listening {
-        ("Listening".to_string(), 0)
+        (tr_ui("Listening").to_string(), 0)
     } else {
         (String::new(), 0)
     };
@@ -1944,9 +1947,9 @@ fn paint_notch(
         let max_w = (right - text_x - 14.).max(30.) * scale;
         let size = 13.0 * scale;
         let shown = if !rows.listening && !rows.running {
-            if rows.monitoring { "Standby" } else { "Muted" }.to_string()
+            if rows.monitoring { tr_ui("Standby") } else { tr_ui("Muted") }.to_string()
         } else if rows.speech.is_empty() {
-            "Listening…".to_string()
+            tr_ui("Listening…").to_string()
         } else {
             truncate_tail(rows.speech, f, size, max_w)
         };
@@ -1962,9 +1965,9 @@ fn paint_notch(
     }
 
     let row_specs = [
-        (1, "Plan", rows.thinking, (215, 215, 220)),
-        (2, "Tools", rows.tools, (184, 184, 192)),
-        (3, "Reply", rows.output, (238, 238, 244)),
+        (1, tr_ui("Plan"), rows.thinking, (215, 215, 220)),
+        (2, tr_ui("Tools"), rows.tools, (184, 184, 192)),
+        (3, tr_ui("Reply"), rows.output, (238, 238, 244)),
     ];
     for (r_idx, label, content, text_rgb) in row_specs {
         let (y0, y1) = g.row_y[r_idx];
@@ -2228,7 +2231,7 @@ fn compact_notch_prioritizes_cli_startup_speaking_and_active_phases() {
         #[cfg(not(target_os = "linux"))]
         speech: "open youtube",
         #[cfg(target_os = "linux")]
-        speech: "earlier request",
+        speech: tr_ui("earlier request"),
         #[cfg(target_os = "linux")]
         partial: "open youtube",
         ..base
@@ -2239,7 +2242,7 @@ fn compact_notch_prioritizes_cli_startup_speaking_and_active_phases() {
     assert!(resolve_compact_phase(&NotchRows { partial: "", ..speaking }).2.is_empty());
 
     let cli_boot = NotchRows {
-        cli_startup: Some("Starting agy acp…"),
+        cli_startup: Some(tr_ui("Starting agy acp…")),
         activity: Activity::StartingCli,
         ..base
     };
@@ -2249,12 +2252,12 @@ fn compact_notch_prioritizes_cli_startup_speaking_and_active_phases() {
     let acting = NotchRows {
         running: true,
         activity: Activity::Acting,
-        flash: Some(("Clicking Search", 1.0)),
+        flash: Some((tr_ui("Clicking Search"), 1.0)),
         ..base
     };
     let (p, lbl, sub) = resolve_compact_phase(&acting);
     assert!(p == CompactPhase::Acting && lbl == "Clicking Search" && sub.is_empty());
-    let reading = NotchRows { running: true, activity: Activity::Reading, tools: "Capturing screen", ..base };
+    let reading = NotchRows { running: true, activity: Activity::Reading, tools: tr_ui("Capturing screen"), ..base };
     assert_eq!(resolve_compact_phase(&reading).1, "Capturing screen");
     let planning = NotchRows { activity: Activity::Thinking, thinking: "Find the controls tab.\nNext.", ..reading };
     assert_eq!(resolve_compact_phase(&planning).1, "Find the controls tab.");
@@ -2497,7 +2500,7 @@ pub fn preview(path: &str) -> Result<()> {
         0.1, 0.2, 0.45, 0.32, 0.9, 0.62, 0.25, 0.15, 0.72, 0.9, 0.52, 0.2, 0.16, 0.36, 0.21, 0.1,
     ];
     let history = vec![
-        "Opening Paint".to_string(),
+        tr_ui("Opening Paint").to_string(),
         "Drawing the roof and windows".to_string(),
     ];
     let rows = NotchRows {
@@ -2506,7 +2509,7 @@ pub fn preview(path: &str) -> Result<()> {
         clock: "14:08:37",
         seconds: 0.35,
         speech: "Draw a house with a red roof",
-        thinking: "Checking the roof and windows against the canvas.",
+        thinking: tr_ui("Checking the roof and windows against the canvas."),
         tools: "Drawing the roof and windows",
         tool_history: &history,
         output: "Drew the house in Paint with a red roof and two windows.",
@@ -2615,7 +2618,7 @@ pub fn preview(path: &str) -> Result<()> {
                 speaking: false,
                 listening: true,
                 running: false,
-                speech: "Listening…",
+                speech: tr_ui("Listening…"),
                 output: "",
                 ..rows
             },
@@ -2626,7 +2629,7 @@ pub fn preview(path: &str) -> Result<()> {
             NotchRows {
                 compact: true,
                 activity: Activity::StartingCli,
-                cli_startup: Some("Starting agy acp…"),
+                cli_startup: Some(tr_ui("Starting agy acp…")),
                 listening: false,
                 running: false,
                 output: "",
@@ -2649,7 +2652,7 @@ pub fn preview(path: &str) -> Result<()> {
             "compact-thinking",
             NotchRows {
                 listening: false,
-                thinking: "Find the cursor controls",
+                thinking: tr_ui("Find the cursor controls"),
                 compact: true,
                 activity: Activity::Thinking,
                 running: true,
@@ -2664,7 +2667,7 @@ pub fn preview(path: &str) -> Result<()> {
                 compact: true,
                 activity: Activity::Acting,
                 running: true,
-                flash: Some(("Clicking Search", 1.0)),
+                flash: Some((tr_ui("Clicking Search"), 1.0)),
                 tools: "Clicking Search…",
                 output: "",
                 ..rows
@@ -2677,7 +2680,7 @@ pub fn preview(path: &str) -> Result<()> {
                 compact: true,
                 activity: Activity::Watching,
                 running: true,
-                tools: "Watching for changes…",
+                tools: tr_ui("Watching for changes…"),
                 output: "",
                 ..rows
             },

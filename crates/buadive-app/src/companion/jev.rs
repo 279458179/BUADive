@@ -1,3 +1,4 @@
+use buadive_core::i18n::tr_static as tr_ui;
 use super::*;
 use buadive_providers::jev;
 
@@ -23,10 +24,10 @@ impl KeyForm {
             return;
         }
         if key.contains(char::is_whitespace) {
-            self.notice = Some("Enter a single API key without spaces.");
+            self.notice = Some(tr_ui("Enter a single API key without spaces."));
         } else if jev::save_key(key).is_ok() {
             *self = Self::new();
-            self.notice = Some("Key saved on this device.");
+            self.notice = Some(tr_ui("Key saved on this device."));
         } else {
             self.notice =
                 Some("Could not save the key. Check the key and your config folder permissions.");
@@ -36,13 +37,13 @@ impl KeyForm {
     fn remove(&mut self) {
         if !self.confirming {
             self.confirming = true;
-            self.notice = Some("Remove the saved Jev key from this device?");
+            self.notice = Some(tr_ui("Remove the saved Jev key from this device?"));
         } else if jev::remove_key().is_ok() {
             *self = Self::new();
-            self.notice = Some("Saved key removed.");
+            self.notice = Some(tr_ui("Saved key removed."));
         } else {
             self.confirming = false;
-            self.notice = Some("Could not remove the key. Check your config folder permissions.");
+            self.notice = Some(tr_ui("Could not remove the key. Check your config folder permissions."));
         }
     }
 }
@@ -61,12 +62,12 @@ pub(super) fn panel(s: &CompanionState, k: &Kit, stack: bool) -> El {
     };
     let editor = TextInput::new(&form.edit)
         .secure()
-        .label("TypeSafe Jev API key")
+        .label(tr_ui("TypeSafe Jev API key"))
         .width(None)
         .placeholder(if saved {
-            "Paste a replacement key"
+            tr_ui("Paste a replacement key")
         } else {
-            "Type or paste an API key"
+            tr_ui("Type or paste an API key")
         })
         .on_edit(|s: &mut CompanionState| &mut s.jev_key.edit)
         .on_change(|s: &mut CompanionState, _| {
@@ -86,7 +87,7 @@ pub(super) fn panel(s: &CompanionState, k: &Kit, stack: bool) -> El {
     let mut buttons = row().gap(6.).items_center().flex_wrap();
     if form.confirming {
         buttons = buttons.child(
-            Button::new("Cancel")
+            Button::new(tr_ui("Cancel"))
                 .variant(ButtonVariant::GhostMuted)
                 .on_press(|s: &mut CompanionState| {
                     s.jev_key.confirming = false;
@@ -97,7 +98,7 @@ pub(super) fn panel(s: &CompanionState, k: &Kit, stack: bool) -> El {
         );
     } else {
         buttons = buttons.child(
-            Button::new(if saved { "Replace key" } else { "Save key" })
+            Button::new(if saved { tr_ui("Replace key") } else { tr_ui("Save key") })
                 .variant(ButtonVariant::Contrast)
                 .disabled(form.edit.text.trim().is_empty())
                 .on_press(|s: &mut CompanionState| s.jev_key.save())
@@ -108,9 +109,9 @@ pub(super) fn panel(s: &CompanionState, k: &Kit, stack: bool) -> El {
     if saved {
         buttons = buttons.child(
             Button::new(if form.confirming {
-                "Confirm removal"
+                tr_ui("Confirm removal")
             } else {
-                "Remove key"
+                tr_ui("Remove key")
             })
             .variant(ButtonVariant::Neutral)
             .on_press(|s: &mut CompanionState| s.jev_key.remove())
@@ -136,8 +137,8 @@ pub(super) fn panel(s: &CompanionState, k: &Kit, stack: bool) -> El {
     if let Some(notice) = form.notice {
         body = body.child(field_label(notice).w_full().wrap().color(text_primary()));
     }
-    section_card("TypeSafe Jev", body.child(toggle_row(
-        "Faster desktop navigation",
+    section_card(tr_ui("TypeSafe Jev"), body.child(toggle_row(
+        tr_ui("Faster desktop navigation"),
         "If local matching fails, send only short navigation commands to TypeSafe Jev. Jev receives no screenshots. API charges may apply.",
         s.cfg_snapshot.jev_navigation,
         "sw-jev-navigation",

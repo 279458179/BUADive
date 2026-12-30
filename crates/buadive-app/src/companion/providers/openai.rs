@@ -3,6 +3,7 @@
 //! The OpenAI-compatible gateway covers Groq, Cerebras, Fireworks, OpenRouter,
 //! DeepInfra, OpenCode Go, AI/ML API and local servers through the preset chips.
 
+use buadive_core::i18n::tr_static as tr_ui;
 use super::super::*;
 use super::ByokUi;
 

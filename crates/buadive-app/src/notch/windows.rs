@@ -1,4 +1,5 @@
 //! Win32 layered window, tray icon and hotkey behind the notch.
+use buadive_core::i18n::tr_static as tr_ui;
 use super::*;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, SIZE, WPARAM};
@@ -276,9 +277,12 @@ fn pick_tray_command(hwnd: HWND) -> Option<TrayCommand> {
         let Ok(menu) = CreatePopupMenu() else {
             return Some(TrayCommand::Open);
         };
-        let _ = AppendMenuW(menu, MF_STRING, TrayCommand::Open.id(), w!("Open BUA Dive"));
+        let wide = |text: &str| -> Vec<u16> { text.encode_utf16().chain(std::iter::once(0)).collect() };
+        let open = wide(tr_ui("Open BUA Dive"));
+        let quit = wide(tr_ui("Quit BUA Dive"));
+        let _ = AppendMenuW(menu, MF_STRING, TrayCommand::Open.id(), PCWSTR(open.as_ptr()));
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
-        let _ = AppendMenuW(menu, MF_STRING, TrayCommand::Quit.id(), w!("Quit BUA Dive"));
+        let _ = AppendMenuW(menu, MF_STRING, TrayCommand::Quit.id(), PCWSTR(quit.as_ptr()));
         let mut pt = POINT::default();
         let _ = GetCursorPos(&mut pt);
         // Windows only dismisses a tray menu on an outside click if its owner is in the foreground.
@@ -756,7 +760,7 @@ fn parse_hotkey(spec: &str) -> Result<(HOT_KEY_MODIFIERS, u32)> {
             "CTRL" | "CONTROL" => MOD_CONTROL,
             "SHIFT" => MOD_SHIFT,
             s => {
-                anyhow::ensure!(key.is_none(), "Use only one key with the modifiers");
+                anyhow::ensure!(key.is_none(), tr_ui("Use only one key with the modifiers"));
                 key = Some(match s {
                     "SPACE" => VK_SPACE.0 as u32,
                     s if s.len() == 1 && s.as_bytes()[0].is_ascii_alphanumeric() => {
@@ -772,7 +776,7 @@ fn parse_hotkey(spec: &str) -> Result<(HOT_KEY_MODIFIERS, u32)> {
                     }
                     _ => {
                         return Err(anyhow!(
-                            "Use Ctrl, Shift or Alt with Space, a letter, number or function key"
+                            tr_ui("Use Ctrl, Shift or Alt with Space, a letter, number or function key")
                         ))
                     }
                 });
@@ -783,7 +787,7 @@ fn parse_hotkey(spec: &str) -> Result<(HOT_KEY_MODIFIERS, u32)> {
         mods |= modifier;
     }
     anyhow::ensure!(mods.0 != 0, "Include Ctrl, Alt or Shift");
-    Ok((mods, key.ok_or_else(|| anyhow!("Add a key such as Space"))?))
+    Ok((mods, key.ok_or_else(|| anyhow!(tr_ui("Add a key such as Space")))?))
 }
 
 pub fn registered() -> bool {
@@ -807,7 +811,7 @@ pub fn rebind(previous: &str, requested: &str) -> Result<()> {
     };
     anyhow::ensure!(
         result.0 == 1,
-        "Shortcut unavailable. Try a different combination."
+        tr_ui("Shortcut unavailable. Try a different combination.")
     );
     Ok(())
 }
@@ -816,7 +820,7 @@ pub fn rebind(previous: &str, requested: &str) -> Result<()> {
 fn validate_shortcuts_without_silent_fallbacks() {
     assert_eq!(parse_hotkey(" Ctrl + alt + k ").unwrap(), (MOD_ALT | MOD_CONTROL, 75));
     assert_eq!(parse_hotkey("Shift+F9").unwrap().1, 0x78);
-    for invalid in ["", "Alt", "A", "Alt+Shift+X+Y", "Ctrl+Ctrl+K", "Ctrl+F12", "Alt+Unknown"] {
+    for invalid in ["", tr_ui("Alt"), "A", "Alt+Shift+X+Y", "Ctrl+Ctrl+K", "Ctrl+F12", "Alt+Unknown"] {
         assert!(parse_hotkey(invalid).is_err());
     }
 }

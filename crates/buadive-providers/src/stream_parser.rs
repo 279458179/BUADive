@@ -745,6 +745,7 @@ pub fn is_consequential_label(label: &str) -> bool {
     CONSEQUENTIAL_LABELS.contains(&low)
         || CONSEQUENTIAL_PREFIXES.iter().any(|p| low.starts_with(p))
         || buadive_core::french::is_consequential_label(label)
+        || buadive_core::chinese::is_consequential_label(label)
 }
 
 /// Whether Enter in a text box with this label sends a message or comment.
@@ -752,7 +753,7 @@ pub fn is_message_field(label: &str) -> bool {
     if buadive_core::french::is_search_field(label) {
         return false;
     }
-    if buadive_core::french::is_message_field(label) {
+    if buadive_core::french::is_message_field(label) || buadive_core::chinese::is_message_field(label) {
         return true;
     }
     let low = buadive_core::romanian::fold(label);

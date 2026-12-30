@@ -4,6 +4,7 @@
 //! `freebuff`) describing its labels, text fields and provider-only extras. The
 //! shared card layout, presets row and connection test stay here.
 
+use buadive_core::i18n::tr_static as tr_ui;
 use super::*;
 
 mod anthropic;
@@ -45,7 +46,7 @@ fn no_extras(_: &CompanionState, _: &Kit) -> El {
 fn presets_row(spec: &'static ByokUi, s: &CompanionState) -> El {
     let url_edit = (spec.url_edit.expect("provider with presets has an endpoint field"))(s);
     let mut presets = row().w_full().flex_wrap().gap(6.0).items_center();
-    presets = presets.child(field_label("Presets"));
+    presets = presets.child(field_label(tr_ui("Presets")));
     for &(label, url) in spec.presets {
         let active = url_edit.text.trim().eq_ignore_ascii_case(url);
         let target_url = url.to_string();
@@ -99,7 +100,7 @@ pub(super) fn build_byok_config_section(s: &CompanionState, k: &Kit, stack: bool
             .placeholder(spec.url_placeholder)
             .on_edit(move |s: &mut CompanionState| url_edit_mut(s))
             .on_blur(|s: &mut CompanionState, _| s.commit_config(true))
-            .label("Custom endpoint")
+            .label(tr_ui("Custom endpoint"))
             .build(k)
     };
 
@@ -112,7 +113,7 @@ pub(super) fn build_byok_config_section(s: &CompanionState, k: &Kit, stack: bool
             .shrink()
             .min_w(0.0)
     } else {
-        field_label("Changes save when you leave a field or click Save.")
+        field_label(tr_ui("Changes save when you leave a field or click Save."))
     };
 
     col().w_full().pt(14.).gap(12.)
@@ -145,7 +146,7 @@ pub(super) fn build_byok_config_section(s: &CompanionState, k: &Kit, stack: bool
                 .gap(10.0)
                 .items_center()
                 .child(
-                    Button::new(if s.byok_testing { "Testing…" } else { "Test connection" })
+                    Button::new(if s.byok_testing { "Testing…" } else { tr_ui("Test connection") })
                         .disabled(s.byok_testing)
                         .variant(ButtonVariant::Contrast)
                         .control_size(ControlSize::Small)
@@ -161,7 +162,7 @@ pub(super) fn provider_button(s: &CompanionState, p: &ProviderStatus, k: &Kit, p
     let kind = p.kind.clone();
     if kind.is_byok() {
         let pk = kind.clone();
-        return Button::new("Configure API")
+        return Button::new(tr_ui("Configure API"))
             .variant(ButtonVariant::Neutral)
             .on_press(move |s: &mut CompanionState| {
                 let id = s.cfg_snapshot.account_id(&pk);
@@ -175,7 +176,7 @@ pub(super) fn provider_button(s: &CompanionState, p: &ProviderStatus, k: &Kit, p
         let label = if prefix == "welcome" {
             format!("Copy {} update command", kind.short_name())
         } else {
-            "Copy update command".to_string()
+            tr_ui("Copy update command").to_string()
         };
         let command = old.update_command.clone();
         return Button::new(label)
@@ -191,15 +192,15 @@ pub(super) fn provider_button(s: &CompanionState, p: &ProviderStatus, k: &Kit, p
     let installed = p.installed;
     let is_signed_in = p.signed_in == Some(true);
     let verb = if s.connecting.as_ref() == Some(&kind) {
-        if s.logging_out { "Signing out…" } else if installed { "Signing in…" } else { "Installing…" }
+        if s.logging_out { tr_ui("Signing out…") } else if installed { tr_ui("Signing in…") } else { "Installing…" }
     } else if is_signed_in {
-        "Signed in"
+        tr_ui("Signed in")
     } else if installed {
-        "Sign in"
+        tr_ui("Sign in")
     } else if crate::dependencies::package(&kind).is_some() {
-        "Install"
+        tr_ui("Install")
     } else {
-        "Setup guide"
+        tr_ui("Setup guide")
     };
     let label = if prefix == "welcome" {
         format!("{verb}  ·  {}", kind.short_name())
@@ -218,15 +219,15 @@ pub(super) fn provider_settings(s: &CompanionState, k: &Kit, stack: bool) -> El 
     let mut roster = col().w_full();
     for p in &s.providers {
         let (status, color) = if p.kind.is_byok() {
-            ("Built in", text_muted())
+            (tr_ui("Built in"), text_muted())
         } else if p.needs_update().is_some() {
-            ("Outdated", warning_color())
+            (tr_ui("Outdated"), warning_color())
         } else if p.signed_in == Some(true) {
-            ("Signed in", success_color())
+            (tr_ui("Signed in"), success_color())
         } else if p.installed {
-            ("Installed", text_muted())
+            (tr_ui("Installed"), text_muted())
         } else {
-            ("Optional", text_dim())
+            (tr_ui("Optional"), text_dim())
         };
         let name = s.cfg_snapshot.account(&p.kind)
             .map(|a| format!("{} · {}", p.short_label, a.name)).unwrap_or_else(|| p.label.clone());
@@ -246,7 +247,7 @@ pub(super) fn provider_settings(s: &CompanionState, k: &Kit, stack: bool) -> El 
     #[cfg(target_os = "linux")]
     let roster_card = roster_card.child(super::jev::panel(s, k, stack));
     roster_card
-        .child(section_card("Provider availability", col().w_full().gap(10.)
-            .child(field_label(s.connection_note.as_deref().unwrap_or("Each provider uses its selected account.")))
+        .child(section_card(tr_ui("Provider availability"), col().w_full().gap(10.)
+            .child(field_label(s.connection_note.as_deref().unwrap_or(tr_ui("Each provider uses its selected account."))))
             .child(roster)))
 }

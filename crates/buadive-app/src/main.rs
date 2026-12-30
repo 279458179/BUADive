@@ -129,6 +129,12 @@ enum Commands {
         #[arg(long, default_value_t = 1500)]
         ms: u64,
     },
+    /// 下载并安装本地语音识别包（transcribe.cpp + Silero VAD + 选定的模型，默认中文 Qwen3-ASR）
+    InstallVoice {
+        /// 模型：qwen3 / cohere / moonshine / gigaam / whisper / parakeet
+        #[arg(long, default_value = "qwen3")]
+        model: String,
+    },
     /// Run built-in Sandbox & Live Computer benchmark suite
     TestSuite {
         #[arg(long, default_value = "sandbox")]
@@ -223,6 +229,12 @@ fn main() -> Result<()> {
         );
     }
 
+    // 界面语言：ui_language = auto 跟随系统，页面在渲染前必须先初始化，所有 tr() 才会生效。
+    {
+        let cfg = AppConfig::load();
+        buadive_core::i18n::init(&cfg.ui_language);
+    }
+
     let cli = Cli::parse();
     #[cfg(windows)]
     if cli.command.is_none() {
@@ -286,6 +298,33 @@ fn main() -> Result<()> {
             println!("{}", buadive_voice::probe_microphone(ms)?);
             Ok(())
         }
+        Commands::InstallVoice { model } => rt.block_on(async move {
+            let m = match model.to_ascii_lowercase().as_str() {
+                "qwen3" | "qwen3-asr" => buadive_core::SpeechModel::Qwen3Asr,
+                "cohere" => buadive_core::SpeechModel::Cohere2Nano,
+                "moonshine" => buadive_core::SpeechModel::Moonshine,
+                "gigaam" => buadive_core::SpeechModel::GigaAm,
+                "whisper" => buadive_core::SpeechModel::WhisperUrdu,
+                "parakeet" => buadive_core::SpeechModel::ParakeetUltra,
+                other => anyhow::bail!("unknown model {other}"),
+            };
+            let dir = crate::install::folder()?;
+            println!("Installing voice pack ({}) into {}", m.label(), dir.display());
+            let mut last = 255u8;
+            crate::install::download(&dir, m, |p| {
+                if p / 10 != last / 10 {
+                    last = p;
+                    println!("  {p}%");
+                }
+            }).await?;
+            let mut cfg = AppConfig::load();
+            crate::install::configure(&mut cfg.voice, &dir, m);
+            println!("Voice pack ready:");
+            println!("  runtime : {}", cfg.voice.transcribe_dll_path);
+            println!("  model   : {}", cfg.voice.stt_model_path);
+            println!("  vad     : {}", cfg.voice.vad_model_path);
+            Ok(())
+        }),
         Commands::TestSuite {
             mode,
             provider,

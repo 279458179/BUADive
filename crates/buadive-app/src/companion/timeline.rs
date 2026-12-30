@@ -1,3 +1,4 @@
+use buadive_core::i18n::tr_static as tr_ui;
 use super::*;
 
 pub(super) fn composer(s: &CompanionState, k: &Kit, stack: bool) -> El {
@@ -11,14 +12,14 @@ pub(super) fn composer(s: &CompanionState, k: &Kit, stack: bool) -> El {
     let input = TextInput::new(&s.goal_edit)
         .width(None)
         .height(38.).plain().text_style(inter_style(15., 440.).lh(22.))
-        .placeholder(if s.live_status.running { "Add a correction…" } else { "Describe a task…" })
+        .placeholder(if s.live_status.running { tr_ui("Add a correction…") } else { tr_ui("Describe a task…") })
         .on_edit(|s: &mut CompanionState| &mut s.goal_edit)
         .on_change(|s: &mut CompanionState, _| s.handle_goal_changed())
         .on_submit(|s: &mut CompanionState, _| s.submit_goal())
-        .label("Command prompt")
+        .label(tr_ui("Command prompt"))
         .build(k);
 
-    let action = if s.live_status.running { "Send" } else { "Run" };
+    let action = if s.live_status.running { tr_ui("Send") } else { tr_ui("Run") };
     let run_btn = IconButton::new(&ICON_RUN)
         .control_size(ControlSize::ExtraLarge)
         .side(38.)
@@ -30,7 +31,7 @@ pub(super) fn composer(s: &CompanionState, k: &Kit, stack: bool) -> El {
         .radius(19.)
         .key("btn-run");
 
-    let voice = if s.voice_ui.listening { "Listening" } else { "Voice" };
+    let voice = if s.voice_ui.listening { tr_ui("Listening") } else { tr_ui("Voice") };
     let mic_btn = if stack {
         IconButton::new(&ICON_MIC)
             .control_size(ControlSize::ExtraLarge)
@@ -66,7 +67,7 @@ pub(super) fn composer(s: &CompanionState, k: &Kit, stack: bool) -> El {
     top_row = top_row.child(mic_btn).child(run_btn);
 
     if s.live_status.running {
-        let stop_btn = Button::new("Stop")
+        let stop_btn = Button::new(tr_ui("Stop"))
             .icon(&ICON_STOP)
             .skin(ButtonSkin::for_variant(k, ButtonVariant::Neutral)
                 .fill(warning_color().alpha(0.12)).ink(warning_color()).icon(warning_color()))
@@ -94,7 +95,7 @@ pub(super) fn composer(s: &CompanionState, k: &Kit, stack: bool) -> El {
             .live_status
             .network_badge
             .as_deref()
-            .unwrap_or("Network notice");
+            .unwrap_or(tr_ui("Network notice"));
         panel = panel.child(
             row()
                 .w_full()
@@ -143,7 +144,7 @@ pub(super) fn composer(s: &CompanionState, k: &Kit, stack: bool) -> El {
                         .truncate(),
                 )
                 .child(
-                    Button::new("Clear")
+                    Button::new(tr_ui("Clear"))
                         .variant(ButtonVariant::GhostMuted)
                         .control_size(ControlSize::Small)
                         .on_press(|s: &mut CompanionState| s.clear_lens())
@@ -201,13 +202,13 @@ pub(super) fn build_timeline_pane(s: &CompanionState, k: &Kit, stack: bool) -> E
             .child(text(format!("·  {shown_model}{duration}")).truncate().grow(1.).shrink().min_w(0.)
                 .font(inter_style(13., 430.)).color(text_dim())));
     let actions = row().gap(5.).items_center().flex_wrap()
-        .child(Button::new(if s.details {"Summary"} else {"Details"})
+        .child(Button::new(if s.details {tr_ui("Summary")} else {tr_ui("Details")})
             .variant(ButtonVariant::Neutral).on_press(|s: &mut CompanionState| s.details = !s.details).build(k).key("details"))
         .child(Button::new("Copy run").help("Copy run as Markdown").icon(&ICON_COPY).variant(ButtonVariant::GhostMuted)
             .on_press(move |s: &mut CompanionState| {
                 if let Some(r) = s.runs.iter().find(|r| r.run_id == run_id) { s.copy_text(&r.to_markdown(), "Markdown"); }
             }).build(k).key("copy-md"))
-        .child(Button::new("Copy data").help("Copy run as JSON").variant(ButtonVariant::GhostMuted)
+        .child(Button::new(tr_ui("Copy data")).help(tr_ui("Copy run as JSON")).variant(ButtonVariant::GhostMuted)
             .on_press(move |s: &mut CompanionState| {
                 if let Some(r) = s.runs.iter().find(|r| r.run_id == json_id) { s.copy_text(&r.to_json_pretty(), "run data"); }
             }).build(k).key("copy-json"));

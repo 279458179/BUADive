@@ -384,6 +384,15 @@ pub fn is_safe_early_stream_action(step: &PlannedStep, snap: Option<&UiSnapshot>
         if HELD_FRENCH.iter().any(|kw| french.contains(kw)) {
             return false;
         }
+        // 中文界面标签：退出登录、删除、发送、支付、提交等有后果的操作页签绝不当作安全控件。
+        const HELD_CHINESE: &[&str] = &[
+            "退出登录", "退出账号", "注销", "登录", "切换账号", "切换账户", "删除", "移除", "发送", "发布", "发表",
+            "提交", "确认", "购买", "支付", "付款", "下单", "结算", "解绑", "断开连接", "取消授权", "清空",
+        ];
+        let chinese = buadive_core::chinese::normalize(&node.name);
+        if HELD_CHINESE.iter().any(|kw| chinese.contains(kw)) {
+            return false;
+        }
         if HELD_ACCOUNT_OR_COMMIT.iter().any(|kw| low.contains(kw)) || is_consequential_label(&node.name) {
             return false;
         }

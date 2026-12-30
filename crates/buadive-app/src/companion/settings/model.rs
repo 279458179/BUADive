@@ -1,15 +1,16 @@
+use buadive_core::i18n::tr_static as tr_ui;
 use super::super::*;
 
 pub(crate) fn build_models_pane(s: &CompanionState, k: &Kit, stack: bool) -> El {
     let inset = if stack { 16. } else { 32. };
     let mut actions = row().gap(8.).items_center();
     if matches!(s.settings_page, 0 | 3) {
-        actions = actions.child(Button::new(if s.discovering_providers { "Refreshing…" } else { "Refresh models" })
+        actions = actions.child(Button::new(if s.discovering_providers { "Refreshing…" } else { tr_ui("Refresh models") })
             .disabled(s.discovering_providers).variant(ButtonVariant::GhostMuted)
             .on_press(|s: &mut CompanionState| s.trigger_provider_discovery(true))
             .build(k).key("btn-discover"));
     }
-    actions = actions.child(Button::new("Save").variant(ButtonVariant::Contrast)
+    actions = actions.child(Button::new(tr_ui("Save")).variant(ButtonVariant::Contrast)
         .control_size(ControlSize::Large)
         .on_press(|s: &mut CompanionState| {
             if cfg!(target_os = "macos") && s.settings_page == 2 && !s.recording_hotkey
@@ -20,18 +21,18 @@ pub(crate) fn build_models_pane(s: &CompanionState, k: &Kit, stack: bool) -> El 
             }
             s.commit_config(true);
             if s.toast.is_none() {
-                s.toast = Some("Saved settings".into());
+                s.toast = Some(tr_ui("Saved settings").into());
             }
         })
         .build(k).key("btn-save"));
     let header = row().w_full().items_center().justify_between().flex_wrap().gap(8.)
-        .child(text("Settings").font(inter_style(25., 590.).lh(32.)).color(text_primary()))
+        .child(text(tr_ui("Settings")).font(inter_style(25., 590.).lh(32.)).color(text_primary()))
         .child(actions);
 
     let mut tabs = row().key("settings-section").w_full().flex_wrap().gap(if stack { 2. } else { 10. })
         .border_sides([0., 0., 1., 0.], border_subtle());
-    for (idx, label) in ["Model", "Voice", "Controls", "Providers", "Updates"].into_iter()
-        .chain(cfg!(target_os = "macos").then_some("Permissions")).enumerate()
+    for (idx, label) in [tr_ui("Model"), tr_ui("Voice"), tr_ui("Controls"), tr_ui("Providers"), tr_ui("Updates")].into_iter()
+        .chain(cfg!(target_os = "macos").then_some(tr_ui("Permissions"))).enumerate()
     {
         let active = s.settings_page == idx;
         tabs = tabs.child(row().key(format!("settings-page-{idx}")).role("button").label(label)
@@ -49,7 +50,7 @@ pub(crate) fn build_models_pane(s: &CompanionState, k: &Kit, stack: bool) -> El 
     let mut overlays = Vec::new();
     let page = match s.settings_page {
             1 => col().w_full().gap(16.).child(super::voice::voice_settings(s, k, stack, &mut overlays)).child(super::super::welcome::voice_setup(s,k))
-                .child(Button::new("Review setup").variant(ButtonVariant::GhostMuted)
+                .child(Button::new(tr_ui("Review setup")).variant(ButtonVariant::GhostMuted)
                     .on_press(|s: &mut CompanionState| {s.intro_seconds = 3.; s.setup_page = Some(0);})
                     .build(k).key("review-setup")),
             2 => super::controls::control_settings(s, k, stack),
@@ -57,15 +58,15 @@ pub(crate) fn build_models_pane(s: &CompanionState, k: &Kit, stack: bool) -> El 
             4 => {
                 let ready = crate::updates::ready();
                 let busy = s.live_status.running || s.voice_ui.listening || s.test_running || s.connecting.is_some() || s.installing.is_some() || s.onejev_installing.is_some() || s.reflex_installing.is_some() || s.ultra_fast_installing.is_some();
-                section_card("App updates", col().w_full().gap(16.)
+                section_card(tr_ui("App updates"), col().w_full().gap(16.)
                     .child(row().w_full().items_center().gap(12.)
                         .child(crate::art::sidebar_mark(30.))
-                        .child(text("BUA Dive").font(inter_style(16., 560.)).color(text_primary()))
+                        .child(text(tr_ui("BUA Dive")).font(inter_style(16., 560.)).color(text_primary()))
                         .child(pill_badge(concat!("Version ", env!("CARGO_PKG_VERSION")), text_muted())))
                     .child(field_label(if s.checking { "Checking GitHub…" } else { &s.update_status }))
-                    .child(field_label(if ready && busy { "Finish your task and turn off the microphone to restart." }
-                        else { "BUA Dive checks every six hours and installs updates when you quit." }))
-                    .child(row().child(Button::new(if ready { "Install and restart" } else { "Check now" })
+                    .child(field_label(if ready && busy { tr_ui("Finish your task and turn off the microphone to restart.") }
+                        else { tr_ui("BUA Dive checks every six hours and installs updates when you quit.") }))
+                    .child(row().child(Button::new(if ready { tr_ui("Install and restart") } else { tr_ui("Check now") })
                         .disabled(s.checking || (ready && busy)).variant(ButtonVariant::Contrast)
                         .on_press(|s: &mut CompanionState| if crate::updates::ready() {s.restart_for_update()} else {s.check_updates()})
                         .build(k).key("check-updates"))))
@@ -151,7 +152,7 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
     if !supported_efforts.is_empty() && !supported_efforts.contains(&ReasoningEffort::None) {
         supported_efforts.insert(0, ReasoningEffort::None);
     }
-    let effort_labels: Vec<&'static str> = supported_efforts.iter().map(|e| e.label()).collect();
+    let effort_labels: Vec<&'static str> = supported_efforts.iter().map(|e| tr_ui(e.label())).collect();
     let effort_idx = supported_efforts
         .iter()
         .position(|e| *e == s.cfg_snapshot.reasoning_effort)
@@ -159,7 +160,7 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
 
     let providers = Select::options("provider-picker", ProviderKind::all().iter()
         .map(|p| SelectOption::new(p.id(), p.short_name())))
-        .label("Provider").current(Some(s.cfg_snapshot.provider.id()))
+        .label(tr_ui("Provider")).current(Some(s.cfg_snapshot.provider.id()))
         .appearance(SelectAppearance::Field).fill().match_trigger_width().control_size(ControlSize::Large)
         .open_state(&s.provider_picker, |s: &mut CompanionState| &mut s.provider_picker)
         .on_choose(|s: &mut CompanionState, value, _| {
@@ -171,7 +172,7 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
 
     let models = Select::options("model-picker", provider_models.iter()
         .map(|m| SelectOption::new(m.id.clone(), m.name.clone())))
-        .label("Model").placeholder("Custom model").current(Some(&s.cfg_snapshot.model))
+        .label(tr_ui("Model")).placeholder(tr_ui("Custom model")).current(Some(&s.cfg_snapshot.model))
         .appearance(SelectAppearance::Field).fill().match_trigger_width().control_size(ControlSize::Large)
         .open_state(&s.model_picker, |s: &mut CompanionState| &mut s.model_picker)
         .on_choose(move |s: &mut CompanionState, value, _| {
@@ -198,7 +199,7 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
         let mut options = col().w_full().gap(12.0);
         if s.cfg_snapshot.provider == ProviderKind::Codex {
             options = options.child(toggle_row(
-                "Codex Fast mode",
+                tr_ui("Codex Fast mode"),
                 "Request priority processing for supported models. This uses more credits. Turn off to follow your terminal settings.",
                 s.cfg_snapshot.codex_fast,
                 "sw-codex-fast",
@@ -211,7 +212,7 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
         }
         if s.cfg_snapshot.provider.supports_cli_isolation() {
             options = options.child(toggle_row(
-                "Skip personal extensions",
+                tr_ui("Skip personal extensions"),
                 "Skip skills, connected tools and hooks in Codex or use Claude Code safe mode. Terminal settings stay unchanged.",
                 s.cfg_snapshot.cli_isolation,
                 "sw-cli-isolation",
@@ -273,7 +274,7 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                         ),
                 )
                 .child(
-                    Button::new("Install Reflex")
+                    Button::new(tr_ui("Install Reflex"))
                         .variant(ButtonVariant::Contrast)
                         .control_size(ControlSize::Small)
                         .on_press(|s: &mut CompanionState| s.install_reflex())
@@ -344,7 +345,7 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                         ),
                 )
                 .child(
-                    Button::new("Install OneJev")
+                    Button::new(tr_ui("Install OneJev"))
                         .variant(ButtonVariant::Contrast)
                         .control_size(ControlSize::Small)
                         .on_press(|s: &mut CompanionState| s.install_onejev())
@@ -432,7 +433,7 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                             ),
                     )
                     .child(
-                        Button::new("Install Dive Vision")
+                        Button::new(tr_ui("Install Dive Vision"))
                             .variant(ButtonVariant::Contrast)
                             .control_size(ControlSize::Small)
                             .on_press(|s: &mut CompanionState| s.install_ultra_fast_packs(true))
@@ -446,9 +447,9 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                 .child(reflex_row)
                 .child(onejev_row)
         };
-        options = options.child(toggle_row(
-                "Real-time mode",
-                "Skip cursor glide and start actions as the model replies.",
+        options = options.child(language_row(s, k)).child(toggle_row(
+                tr_ui("Real-time mode"),
+                tr_ui("Skip cursor glide and start actions as the model replies."),
                 s.cfg_snapshot.realtime_mode,
                 "sw-realtime-mode",
                 |s: &mut CompanionState| {
@@ -458,8 +459,8 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                 k,
             ))
             .child(toggle_row(
-                "Early navigation",
-                "Allow the model to open links or switch tabs before it finishes its reply.",
+                tr_ui("Early navigation"),
+                tr_ui("Allow the model to open links or switch tabs before it finishes its reply."),
                 s.cfg_snapshot.speculative_thought_nav,
                 "sw-spec-thought-nav",
                 |s: &mut CompanionState| {
@@ -472,13 +473,13 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
     };
 
     let active_card = section_card(
-        "Connection",
+        tr_ui("Connection"),
         col()
             .w_full()
             .gap(12.0)
             .child((if stack { col() } else { row() }).w_full().gap(14.)
-                .child(label_column().gap(6.).child(field_label("Provider")).child(providers))
-                .child(label_column().gap(6.).child(field_label("Model")).child(models)))
+                .child(label_column().gap(6.).child(field_label(tr_ui("Provider"))).child(providers))
+                .child(label_column().gap(6.).child(field_label(tr_ui("Model"))).child(models)))
             .children(s.cfg_snapshot.accounts.iter().any(|a| a.kind == s.cfg_snapshot.provider)
                 .then(|| accounts::picker(s, k, &s.cfg_snapshot.provider, "model")))
             .child(
@@ -486,7 +487,7 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                     .child(
                         label_column()
                             .gap(4.0)
-                            .child(field_label("Model identifier"))
+                            .child(field_label(tr_ui("Model identifier")))
                             .child(
                                 TextInput::new(&s.model_edit)
                                     .width(None)
@@ -495,7 +496,7 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                                         s.commit_config(true);
                                         s.prewarm_selected_provider();
                                     })
-                                    .label("Model ID")
+                                    .label(tr_ui("Model ID"))
                                     .build(k),
                             ),
                     )
@@ -503,7 +504,7 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                         let choices = supported_efforts.clone();
                         col()
                             .gap(4.0)
-                            .child(field_label("Reasoning effort"))
+                            .child(field_label(tr_ui("Reasoning effort")))
                             .child(if stack {
                                 let mut buttons = row().key("seg-effort").w_full().gap(5.).flex_wrap();
                                 for (idx, &effort) in choices.iter().enumerate() {
@@ -529,11 +530,11 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
             } else if let Some(p) = active_provider {
                 let update = p.needs_update().map(|old| old.message(p.kind.short_name()));
                 let note = s.connection_note.as_deref().or(update.as_deref()).unwrap_or_else(|| {
-                    if p.signed_in == Some(true) { p.account_email.as_deref().unwrap_or("Signed in on this computer") }
+                    if p.signed_in == Some(true) { p.account_email.as_deref().unwrap_or(tr_ui("Signed in on this computer")) }
                     else if p.signed_in == Some(false) { "Sign in to connect your account." }
-                    else if p.installed { "Manage access in the provider window." }
+                    else if p.installed { tr_ui("Manage access in the provider window.") }
                     else if crate::dependencies::package(&p.kind).is_some() { crate::dependencies::INSTALL_NOTE }
-                    else { "Follow the setup guide, then refresh models." }
+                    else { tr_ui("Follow the setup guide, then refresh models.") }
                 });
                 let info = row().items_center().gap(8.)
                     .children((p.signed_in == Some(true)).then(|| el().size(6., 6.).radius(3.).fill(success_color())))
@@ -549,8 +550,40 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
     col().gap(16.)
         .child(speed)
         .child(active_card)
-        .child(section_card("Execution", execution))
-        .child(section_card("Local models", local_models))
+        .child(section_card(tr_ui("Execution"), execution))
+        .child(section_card(tr_ui("Local models"), local_models))
+}
+
+/// 界面语言切换：跟随系统 / 简体中文 / English，点击立即生效并写入配置。
+fn language_row(s: &CompanionState, k: &Kit) -> El {
+    use buadive_core::i18n::UiLanguage;
+    let current = buadive_core::i18n::parse_setting(&s.cfg_snapshot.ui_language);
+    let mut buttons = row().key("seg-language").gap(5.);
+    for (value, label, target) in [
+        ("auto", "跟随系统", None),
+        ("zh-CN", "简体中文", Some(UiLanguage::Chinese)),
+        ("en", "English", Some(UiLanguage::English)),
+    ] {
+        let selected = match (current, target) {
+            (None, None) => true,
+            (Some(c), Some(t)) => c == t,
+            _ => false,
+        };
+        buttons = buttons.child(Button::new(label)
+            .variant(if selected { ButtonVariant::Contrast } else { ButtonVariant::Neutral })
+            .control_size(ControlSize::Small)
+            .on_press(move |s: &mut CompanionState| {
+                s.cfg_snapshot.ui_language = value.to_string();
+                s.commit_config(true);
+            })
+            .build(k).key(format!("lang-{value}")));
+    }
+    row().w_full().items_center().justify_between().gap(12.0)
+        .child(col().grow(1.0).shrink().min_w(0.0).gap(2.0)
+            .child(text("界面语言").font(inter_style(12.5, 500.0).lh(16.0)).color(text_primary()))
+            .child(text("立即切换整个应用的界面语言；中文模式下语音与文字指令都支持中文。")
+                .font(inter_style(11.5, 400.0).lh(15.0)).color(text_muted()).wrap()))
+        .child(buttons)
 }
 
 pub(super) fn ultra_fast_card(
@@ -567,10 +600,10 @@ pub(super) fn ultra_fast_card(
     let description = if s.cfg_snapshot.provider == ProviderKind::Codex {
         "Reduces reasoning and skips cursor glide. Codex Fast can use more credits."
     } else {
-        "Reduces reasoning, skips cursor glide and starts navigation early."
+        tr_ui("Reduces reasoning, skips cursor glide and starts navigation early.")
     };
     let heading = col().grow(1.).shrink().min_w(0.).gap(5.)
-        .child(text("Ultra-fast mode").font(inter_style(16., 570.).lh(22.)).color(text_primary()))
+        .child(text(tr_ui("Ultra-fast mode")).font(inter_style(16., 570.).lh(22.)).color(text_primary()))
         .child(text(description).w_full().wrap().font(inter_style(13., 430.).lh(18.)).color(text_muted()));
     let mut card = col().key("ultra-fast-settings").w_full().gap(14.)
         .px(19.).py(18.).radius(14.).fill(bg_surface()).border(1., border_subtle())
@@ -582,7 +615,7 @@ pub(super) fn ultra_fast_card(
         let progress = p.min(100);
         card = card.child(col().w_full().gap(8.)
             .child(row().w_full().items_center().justify_between()
-                .child(field_label("Downloading local models"))
+                .child(field_label(tr_ui("Downloading local models")))
                 .child(field_label(&format!("{progress}%"))))
             .child(row().w_full().h(4.).radius(2.).fill(bg_hover())
                 .child(el().w_frac(f32::from(progress) / 100.).h_full().radius(2.).fill(accent()))));
@@ -597,7 +630,7 @@ pub(super) fn ultra_fast_card(
         } else if needs_pack {
             info = info.child(field_label("Download Dive Vision 0.8B for local processing.").w_full());
         } else if !runtime_ready {
-            info = info.child(field_label("Install llama.cpp runtime to run local models.").w_full());
+            info = info.child(field_label(tr_ui("Install llama.cpp runtime to run local models.")).w_full());
         }
         let mut setup = if stack {
             col().child(info.w_full())
@@ -612,7 +645,7 @@ pub(super) fn ultra_fast_card(
             } else if needs_pack {
                 format!("Download · {missing_mb} MB")
             } else {
-                "Install runtime".into()
+                tr_ui("Install runtime").into()
             };
             setup = setup.child(Button::new(&label)
                 .variant(ButtonVariant::Neutral)

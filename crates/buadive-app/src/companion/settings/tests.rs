@@ -1,3 +1,4 @@
+use buadive_core::i18n::tr_static as tr_ui;
 use super::super::*;
 
 pub(crate) fn build_tests_pane(s: &CompanionState, k: &Kit) -> El {
@@ -10,7 +11,7 @@ pub(crate) fn build_tests_pane(s: &CompanionState, k: &Kit) -> El {
             col()
                 .gap(2.0)
                 .child(
-                    text("Tests")
+                    text(tr_ui("Tests"))
                         .font(inter_style(17.0, 600.0).lh(22.0))
                         .color(text_primary()),
                 )
@@ -21,7 +22,7 @@ pub(crate) fn build_tests_pane(s: &CompanionState, k: &Kit) -> El {
                 ),
         )
         .child(
-            Button::new("Clear results")
+            Button::new(tr_ui("Clear results"))
                 .variant(ButtonVariant::GhostMuted)
                 .control_size(ControlSize::Regular)
                 .on_press(|s: &mut CompanionState| s.test_results.clear())
@@ -34,7 +35,7 @@ pub(crate) fn build_tests_pane(s: &CompanionState, k: &Kit) -> El {
         .flex_wrap()
         .gap(8.0)
         .child(
-            Button::new("Sandbox controls")
+            Button::new(tr_ui("Sandbox controls"))
                 .disabled(busy)
                 .variant(ButtonVariant::Neutral)
                 .control_size(ControlSize::Large)
@@ -43,13 +44,13 @@ pub(crate) fn build_tests_pane(s: &CompanionState, k: &Kit) -> El {
                 .key("btn-t1"),
         )
         .child(
-            Button::new("Sandbox agent")
+            Button::new(tr_ui("Sandbox agent"))
                 .disabled(busy)
                 .variant(ButtonVariant::Neutral)
                 .control_size(ControlSize::Large)
                 .on_press(|s: &mut CompanionState| {
                     s.run_single_test(
-                        "Sandbox End-to-End (LLM)",
+                        tr_ui("Sandbox End-to-End (LLM)"),
                         "In the BUADive Sandbox Target window, type 'Hello Rune' into the text box, click Submit Query, toggle Enable Turbo, and click Increment Counter, then call done.".into(),
                         TestMode::Sandbox,
                     );
@@ -58,7 +59,7 @@ pub(crate) fn build_tests_pane(s: &CompanionState, k: &Kit) -> El {
                 .key("btn-t2"),
         )
         .child(
-            Button::new("Live calculator")
+            Button::new(tr_ui("Live calculator"))
                 .disabled(busy)
                 .variant(ButtonVariant::Neutral)
                 .control_size(ControlSize::Large)
@@ -73,14 +74,14 @@ pub(crate) fn build_tests_pane(s: &CompanionState, k: &Kit) -> El {
                 .key("btn-t3"),
         )
         .child(
-            Button::new("Live YouTube")
+            Button::new(tr_ui("Live YouTube"))
                 .disabled(busy)
                 .variant(ButtonVariant::Neutral)
                 .control_size(ControlSize::Large)
                 .on_press(|s: &mut CompanionState| {
                     s.run_single_test(
-                        "Live YouTube MrBeast",
-                        "Open YouTube and go directly to MrBeast's channel videos.".into(),
+                        tr_ui("Live YouTube MrBeast"),
+                        tr_ui("Open YouTube and go directly to MrBeast's channel videos.").into(),
                         TestMode::Live,
                     );
                 })
@@ -96,21 +97,21 @@ pub(crate) fn build_tests_pane(s: &CompanionState, k: &Kit) -> El {
             el().grow(1.0).shrink().min_w(0.0).child(
                 TextInput::new(&s.custom_test_edit)
                     .width(None)
-                    .placeholder("Enter a desktop task")
+                    .placeholder(tr_ui("Enter a desktop task"))
                     .on_edit(|s: &mut CompanionState| &mut s.custom_test_edit)
-                    .label("Custom benchmark prompt")
+                    .label(tr_ui("Custom benchmark prompt"))
                     .build(k),
             ),
         )
         .child(
-            Button::new("Run on desktop")
+            Button::new(tr_ui("Run on desktop"))
                 .disabled(busy)
                 .variant(ButtonVariant::Contrast)
                 .control_size(ControlSize::Regular)
                 .on_press(|s: &mut CompanionState| {
                     let p = s.custom_test_edit.text.trim().to_string();
                     if !p.is_empty() {
-                        s.run_single_test("Desktop task", p, TestMode::Live);
+                        s.run_single_test(tr_ui("Desktop task"), p, TestMode::Live);
                     }
                 })
                 .build(k)
@@ -120,7 +121,7 @@ pub(crate) fn build_tests_pane(s: &CompanionState, k: &Kit) -> El {
     let mut results_col = col().w_full().gap(8.0);
     if s.test_results.is_empty() {
         results_col = results_col.child(
-            text("Your results will appear here.")
+            text(tr_ui("Your results will appear here."))
                 .font(inter_style(12.5, 400.0).lh(17.0))
                 .color(text_dim())
                 .py(10.0),
@@ -132,7 +133,7 @@ pub(crate) fn build_tests_pane(s: &CompanionState, k: &Kit) -> El {
                 .w_full()
                 .gap(8.0)
                 .items_center()
-                .child(pill_badge(if r.passed { "Passed" } else { "Failed" }, accent))
+                .child(pill_badge(if r.passed { tr_ui("Passed") } else { tr_ui("Failed") }, accent))
                 .child(
                     text(r.name.clone())
                         .font(inter_style(13.0, 600.0).lh(17.0))
@@ -149,7 +150,7 @@ pub(crate) fn build_tests_pane(s: &CompanionState, k: &Kit) -> El {
             if let Some(ref rid) = r.run_id {
                 let rid = rid.clone();
                 row_top = row_top.child(
-                    Button::new("Inspect trace")
+                    Button::new(tr_ui("Inspect trace"))
                         .variant(ButtonVariant::GhostMuted)
                         .control_size(ControlSize::Small)
                         .on_press(move |s: &mut CompanionState| {
@@ -192,6 +193,6 @@ pub(crate) fn build_tests_pane(s: &CompanionState, k: &Kit) -> El {
         .gap(16.0)
         .scroll(ScrollSpec::default())
         .child(header)
-        .child(section_card("Choose a test", col().w_full().gap(10.0).child(suite_row).child(custom_bar)))
-        .child(section_card("Results", results_col))
+        .child(section_card(tr_ui("Choose a test"), col().w_full().gap(10.0).child(suite_row).child(custom_bar)))
+        .child(section_card(tr_ui("Results"), results_col))
 }

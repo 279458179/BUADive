@@ -1,5 +1,6 @@
 //! Reproducible overlay recording. No desktop capture, input injection or provider calls.
 //! BUADIVE_SNAP_SIZE=1160x770 cargo test -p buadive-app --bin buadive record_walkthrough -- --ignored
+use buadive_core::i18n::tr_static as tr_ui;
 use super::*;
 use crate::companion::{render_headless_snap, ActiveTab};
 use buadive_cursor::{
@@ -113,7 +114,7 @@ fn caption(frame: u32, motion: &mut NotchMotion) -> Pixmap {
         tools: text,
         thinking: text,
         output: if activity == Idle {
-            "Both controls marked"
+            tr_ui("Both controls marked")
         } else {
             ""
         },
@@ -167,7 +168,7 @@ fn mark(frame: u32) -> Option<AnnotationItem> {
             to_x: X + 937,
             to_y: Y + 228,
             color: None,
-            label: Some("Compact mode".into()),
+            label: Some(tr_ui("Compact mode").into()),
         },
         425 => AnnotationItem::Circle {
             cx: X + 1091,

@@ -10,11 +10,105 @@ fn words(raw: &str) -> String {
         .replace('’', "'")
 }
 
+use buadive_core::chinese;
+
+/// 中文：唤醒词（“dive”“skydive”“bua dive”，前面可带“嘿 / 嗨 / 你好”）之后剩下的请求。
+fn zh_addressed_tail(raw: &str) -> Option<String> {
+    let mut rest = chinese::normalize(raw);
+    const GREET: &[&str] = &["嘿", "嗨", "你好", "喂", "哎", "那个", "嗯嗯", "嗯", "好的"];
+    loop {
+        let before = rest.clone();
+        for g in GREET {
+            if let Some(t) = rest.strip_prefix(g) {
+                if !t.is_empty() {
+                    rest = t.to_string();
+                    break;
+                }
+            }
+        }
+        if rest == before {
+            break;
+        }
+    }
+    // "黑碟 / 黑叠" 是 Qwen3-ASR 对英文唤醒词 "Dive" 的常见同音误识。
+    for name in ["skydive", "buadive", "dive", "小dive", "黑碟", "黑叠", "黑谍"] {
+        if let Some(tail) = rest.strip_prefix(name) {
+            if !tail.chars().next().is_some_and(|c| c.is_ascii_alphabetic()) {
+                return Some(tail.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn zh_addressed(raw: &str) -> bool {
+    zh_addressed_tail(raw).is_some()
+}
+
+/// 中文是否像一条指令或纠正（复用了 chinese 模块的动词表与本地匹配）。
+fn zh_instruction(raw: &str) -> bool {
+    chinese::looks_like_instruction(raw) || chinese::command(raw).is_some()
+}
+
+/// 说给别人听的话、转述、寒暄——不能打断任务。
+fn zh_side_conversation(raw: &str) -> bool {
+    if zh_addressed(raw) {
+        return false;
+    }
+    let clean = chinese::normalize(raw);
+    const SIDE: &[&str] = &[
+        "他说", "她说", "他们说", "他告诉我", "我告诉他", "我告诉她", "我妈说", "我爸说", "我朋友说",
+        "你吃了吗", "你吃饭了吗", "你好吗", "最近怎么样", "明天见", "回头聊", "晚上吃什么", "帮我跟他说",
+        "跟他说", "跟她说", "你猜", "讲个笑话", "你觉得呢", "周末去哪",
+    ];
+    SIDE.iter().any(|s| clean.starts_with(s) || clean.contains(s))
+}
+
+fn zh_follow_up(raw: &str) -> bool {
+    if !zh_instruction(raw) {
+        return false;
+    }
+    let clean = chinese::normalize(raw);
+    const PREFIX: &[&str] = &[
+        "其实", "不是", "不对", "我是说", "我说的是", "改成", "换成", "再加", "加个", "加上", "另外", "然后",
+        "接着", "但是", "不过", "还要", "不用", "别用", "把它", "把这个", "重新", "顺便", "再",
+    ];
+    PREFIX.iter().any(|p| clean.starts_with(p))
+}
+
+/// 空闲时只有固定目的地（“打开 YouTube”）可以先发第一步。
+fn zh_site_head(clean: &str) -> Option<&str> {
+    for head in ["打开youtube", "打开github", "打开bilibili", "打开哔哩哔哩"] {
+        if let Some(rest) = clean.strip_prefix(head) {
+            let tail = rest.strip_prefix("然后").or_else(|| rest.strip_prefix("接着")).or_else(|| rest.strip_prefix("再"))?;
+            if ["搜索", "搜一下", "搜", "查找", "找", "看", "播放"].iter().any(|v| tail.starts_with(v)) {
+                return Some(head);
+            }
+        }
+    }
+    None
+}
+
+fn zh_can_steer_early(raw: &str, active: bool) -> bool {
+    if let Some(tail) = zh_addressed_tail(raw) {
+        return chinese::word_count(&tail) >= 2;
+    }
+    let clean = chinese::normalize(raw);
+    let eligible = if active { zh_instruction(raw) } else { zh_site_head(&clean).is_some() };
+    eligible && !zh_side_conversation(raw)
+}
+
 pub fn addressed(raw: &str) -> bool {
+    if chinese::has_chinese(raw) {
+        return zh_addressed(raw);
+    }
     payload(&words(raw)).is_some()
 }
 
 pub fn follow_up(raw: &str) -> bool {
+    if chinese::has_chinese(raw) {
+        return zh_follow_up(raw);
+    }
     let line = words(raw);
     if !instruction(&line) {
         return false;
@@ -58,6 +152,9 @@ pub fn follow_up(raw: &str) -> bool {
 }
 
 pub fn can_steer_early(raw: &str, active: bool) -> bool {
+    if chinese::has_chinese(raw) {
+        return zh_can_steer_early(raw, active);
+    }
     let line = words(raw);
     if let Some(request) = payload(&line) {
         return request.split_whitespace().count() >= 2;
@@ -69,7 +166,10 @@ pub fn can_steer_early(raw: &str, active: bool) -> bool {
 // Display an intended request even when its destination is incomplete or
 // the action must wait for final speech. Never display a bystander's aside.
 pub(crate) fn show_partial(raw: &str, active: bool, user_activated: bool) -> bool {
-    addressed(raw) || ((active || user_activated) && instruction(&words(raw)) && !side_conversation(raw))
+    addressed(raw)
+        || ((active || user_activated)
+            && (instruction(&words(raw)) || zh_instruction(raw))
+            && !side_conversation(raw))
 }
 
 /// Check the final text independently. A rejected partial can otherwise
@@ -82,6 +182,9 @@ pub(crate) fn accept_final(raw: &str, active: bool) -> bool {
         || buadive_core::to_english(raw).is_some()
     {
         return true;
+    }
+    if chinese::has_chinese(raw) {
+        return !zh_side_conversation(raw) && zh_instruction(raw);
     }
     !side_conversation(raw) && instruction(&words(raw))
 }
@@ -153,7 +256,7 @@ fn imperative(line: &str) -> bool {
 /// A clear imperative can stream the first planned action. Ambiguous speech
 /// waits for the full audience decision, even during a conversation.
 pub fn direct_request(raw: &str) -> bool {
-    imperative(&words(raw)) && !side_conversation(raw)
+    (imperative(&words(raw)) || zh_instruction(raw)) && !side_conversation(raw)
 }
 
 // Two-word, fixed destinations only. In particular, "Open YouTube" alone
@@ -221,6 +324,9 @@ fn payload(clean: &str) -> Option<&str> {
 pub fn side_conversation(raw: &str) -> bool {
     if addressed(raw) {
         return false;
+    }
+    if chinese::has_chinese(raw) {
+        return zh_side_conversation(raw);
     }
     let text = words(raw);
     let mut line = text.as_str();
@@ -393,6 +499,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn chinese_requests_are_routed_like_english() {
+        assert!(addressed("嘿 Dive，打开计算器"));
+        assert!(addressed("dive 帮我搜索今天的新闻"));
+        assert!(!addressed("打开计算器"));
+        assert!(can_steer_early("dive 打开百度", true));
+        assert!(can_steer_early("打开计算器", true));
+        assert!(can_steer_early("打开 YouTube 然后搜索猫", false));
+        assert!(!can_steer_early("打开 YouTube", false));
+        assert!(!can_steer_early("他说打开优酷看视频", true));
+        assert!(show_partial("请帮我打开记事本", true, false));
+        assert!(!show_partial("他说打开记事本", true, true));
+        assert!(accept_final("把标题改成红色", true));
+        assert!(!accept_final("你吃饭了吗", true));
+        assert!(direct_request("打开计算器"));
+        assert!(!direct_request("明天见"));
+        assert!(side_conversation("他说打开计算器"));
+        assert!(!side_conversation("dive 打开计算器"));
+        assert!(follow_up("把它改成蓝色，其实"));
+        assert!(!follow_up("打开计算器"));
+    }
+
+    #[test]
     fn idle_sites_require_distinct_matching_updates_and_a_boundary() {
         let boundary = "Open YouTube and";
         let full = "Open YouTube and search for cats";
@@ -519,5 +647,13 @@ mod tests {
         assert!(!can_steer_early("Hey Sky Dive, stop", true));
         assert!(!can_steer_early("Open the first link", false));
         assert!(can_steer_early("Hey Skydive, open Firefox", false));
+    }
+
+    #[test]
+    fn zh_asr_misheard_wake_word_still_addresses_dive() {
+        assert!(addressed("黑碟打开计算器"));
+        assert!(!addressed("黑碟"));
+        let tail = zh_addressed_tail("黑碟打开记事本").unwrap();
+        assert_eq!(chinese::command(&tail).as_deref(), Some("open notepad"));
     }
 }

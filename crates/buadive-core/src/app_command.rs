@@ -159,7 +159,93 @@ fn longest<'a>(text: &str, entries: impl Iterator<Item = &'a str>) -> Option<usi
         .max()
 }
 
+/// 中文版：控制 BUA Dive 自身。按前缀做最长匹配（中文没有空格）。
+const ZH_PHRASES: &[(&str, AppCommand)] = &[
+    // 停止监听 / 关闭麦克风
+    ("停止监听", StopListening), ("停止聆听", StopListening), ("停止收音", StopListening), ("停止语音输入", StopListening),
+    ("别再听了", StopListening), ("别听了", StopListening), ("不要再听了", StopListening), ("不要听了", StopListening),
+    ("关闭麦克风", StopListening), ("关掉麦克风", StopListening), ("把麦克风关掉", StopListening), ("把麦克风关了", StopListening),
+    ("关一下麦克风", StopListening), ("关闭语音模式", StopListening), ("退出语音模式", StopListening), ("关麦", StopListening),
+    ("静音麦克风", StopListening), ("关闭语音", StopListening), ("不用听了", StopListening), ("别收音了", StopListening),
+    // 隐藏刘海 / 浮窗
+    ("隐藏刘海", HideNotch), ("收起刘海", HideNotch), ("关掉刘海", HideNotch), ("关闭刘海", HideNotch), ("把刘海藏起来", HideNotch),
+    ("把刘海隐藏", HideNotch), ("把刘海关掉", HideNotch), ("把刘海收起来", HideNotch), ("把刘海关掉", HideNotch),
+    ("把浮窗隐藏", HideNotch), ("把浮窗收起来", HideNotch), ("把浮窗藏起来", HideNotch), ("把悬浮窗隐藏", HideNotch), ("把悬浮窗关掉", HideNotch),
+    ("隐藏浮窗", HideNotch), ("隐藏悬浮窗", HideNotch), ("收起浮窗", HideNotch),
+    ("关掉浮窗", HideNotch), ("隐藏提示条", HideNotch), ("隐藏小横条", HideNotch), ("隐藏状态条", HideNotch), ("隐藏顶部横条", HideNotch),
+    // 显示刘海 / 浮窗
+    ("显示刘海", ShowNotch), ("打开刘海", ShowNotch), ("把刘海显示出来", ShowNotch), ("恢复刘海", ShowNotch),
+    ("显示浮窗", ShowNotch), ("显示悬浮窗", ShowNotch), ("打开浮窗", ShowNotch), ("显示提示条", ShowNotch), ("显示状态条", ShowNotch),
+    // 隐藏输出 / 收起回复
+    ("把输出隐藏", HideOutput), ("把回复隐藏", HideOutput), ("把回答隐藏", HideOutput), ("把输出收起来", HideOutput),
+    ("隐藏输出", HideOutput), ("隐藏回复", HideOutput), ("隐藏回答", HideOutput), ("隐藏结果", HideOutput), ("隐藏内容", HideOutput),
+    ("收起回答", HideOutput), ("收起回复", HideOutput), ("关闭回答", HideOutput), ("关闭回复", HideOutput), ("隐藏文字", HideOutput),
+    ("我读完了", HideOutput), ("读完了", HideOutput), ("看完了", HideOutput), ("不用显示了", HideOutput), ("隐藏一下", HideOutput),
+    // 停止朗读
+    ("安静点", StopSpeaking), ("安静", StopSpeaking), ("别说了", StopSpeaking), ("不要说了", StopSpeaking), ("别念了", StopSpeaking),
+    ("停止朗读", StopSpeaking), ("停止播报", StopSpeaking), ("停止说话", StopSpeaking), ("闭嘴", StopSpeaking), ("静音", StopSpeaking),
+    ("别出声", StopSpeaking), ("不要读了", StopSpeaking), ("停止发声", StopSpeaking), ("别读了", StopSpeaking),
+    // 打开窗口
+    ("打开应用窗口", OpenWindow), ("打开主窗口", OpenWindow), ("打开设置窗口", OpenWindow), ("显示主窗口", OpenWindow),
+    ("打开窗口", OpenWindow), ("显示窗口", OpenWindow), ("打开bua dive", OpenWindow), ("打开buadive", OpenWindow),
+    ("打开界面", OpenWindow), ("打开面板", OpenWindow),
+];
+
+const ZH_LEADING: &[&str] = &[
+    "请你", "请", "帮我", "帮忙", "麻烦你", "麻烦", "能不能", "可不可以", "可以", "你能", "你可以", "你好", "嗨", "嘿",
+    "那个", "嗯", "现在", "那就", "先", "赶紧", "马上",
+];
+const ZH_TRAILING: &[&str] = &[
+    "窗口", "浮窗", "一下吧", "一下", "好吗", "行吗", "可以吗", "谢谢你", "谢谢", "吧", "呀", "啊", "呢", "哦", "啦", "了", "呗",
+];
+const ZH_JOINERS: &[&str] = &["并且", "然后", "接着", "还有", "同时", "之后", "并", "和", "再"];
+
+/// 中文指令扫描：整句只由已知指令、语气词和连接词组成才算数（"停止监听音乐" 仍交给模型）。
+fn zh_scan(raw: &str) -> Scan {
+    let mut rest = crate::chinese::normalize(raw);
+    let mut commands = Vec::new();
+    let mut after_command = false;
+    let mut dangling = false;
+    loop {
+        let hit = ZH_PHRASES
+            .iter()
+            .filter(|(p, _)| rest.starts_with(p))
+            .max_by_key(|(p, _)| p.chars().count());
+        if let Some((phrase, cmd)) = hit {
+            commands.push(*cmd);
+            rest = rest[phrase.len()..].to_string();
+            after_command = true;
+            dangling = false;
+            if rest.is_empty() {
+                break;
+            }
+            continue;
+        }
+        let trailing: &[&str] = if after_command { ZH_TRAILING } else { &[] };
+        let lead = ZH_LEADING
+            .iter()
+            .chain(ZH_JOINERS)
+            .chain(trailing.iter())
+            .filter(|l| rest.starts_with(*l))
+            .max_by_key(|l| l.chars().count());
+        if let Some(l) = lead {
+            // 语气词（吧/一下/谢谢）收尾是完整的；连接词（和/然后）收尾说明后面还有话。
+            dangling = !trailing.contains(l);
+            rest = rest[l.len()..].to_string();
+            if rest.is_empty() {
+                break;
+            }
+            continue;
+        }
+        break;
+    }
+    Scan { commands, rest, dangling }
+}
+
 fn scan(raw: &str) -> Scan {
+    if crate::chinese::has_chinese(raw) {
+        return zh_scan(raw);
+    }
     let text = crate::french::fold(&crate::romanian::fold(raw)).replace(['\'', '’'], "");
     let words: Vec<&str> = text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
     let mut rest = words.join(" ");
@@ -205,6 +291,21 @@ pub fn may_become(raw: &str) -> bool {
         return raw.chars().any(char::is_alphanumeric);
     }
     let trailing = if scan.commands.is_empty() { &[] } else { TRAILING };
+    if crate::chinese::has_chinese(raw) {
+        let zh_trailing: &[&str] = if scan.commands.is_empty() { &[] } else { ZH_TRAILING };
+        if ZH_LEADING.iter().chain(ZH_JOINERS).chain(zh_trailing.iter()).any(|l| l.starts_with(&scan.rest)) {
+            return true;
+        }
+        // A partial Chinese phrase: "隐藏浮" can still become "隐藏浮窗".
+        let rest = scan.rest.as_str();
+        if !rest.is_empty() && ZH_PHRASES.iter().any(|(p, _)| p.starts_with(rest)) {
+            return true;
+        }
+        // A held-back connector ended the utterance ("停止监听然后").
+        if scan.dangling {
+            return true;
+        }
+    }
     PHRASES.iter().map(|(p, _)| p.as_str())
         .chain(LEADING.iter().chain(trailing).copied())
         .any(|entry| entry.starts_with(&scan.rest))
@@ -258,6 +359,17 @@ mod tests {
             ("Cache le notch", vec![HideNotch]),
             ("Affiche l'encoche", vec![ShowNotch]),
             ("Ouvre tes paramètres", vec![OpenWindow]),
+            ("停止监听", vec![StopListening]),
+            ("请帮我停止监听吧。", vec![StopListening]),
+            ("关掉麦克风", vec![StopListening]),
+            ("隐藏刘海", vec![HideNotch]),
+            ("把浮窗隐藏一下", vec![HideNotch]),
+            ("显示刘海", vec![ShowNotch]),
+            ("隐藏回复", vec![HideOutput]),
+            ("安静点", vec![StopSpeaking]),
+            ("打开 BUA Dive 窗口", vec![OpenWindow]),
+            ("停止监听并隐藏刘海", vec![StopListening, HideNotch]),
+            ("停止监听，然后隐藏浮窗，谢谢", vec![StopListening, HideNotch]),
         ] {
             assert_eq!(parse(text), Some(want), "{text}");
             assert!(may_become(text), "{text}");
@@ -297,6 +409,11 @@ mod tests {
             "Open settings",
             "Hide the notch and open YouTube",
             "Stop listening and",
+            "停止监听音乐",
+            "隐藏笔记",
+            "打开计算器",
+            "关闭麦克风之后打开设置",
+            "隐藏刘海并打开 YouTube",
         ] {
             assert_eq!(parse(text), None, "{text}");
         }
@@ -304,7 +421,8 @@ mod tests {
 
     #[test]
     fn unfinished_app_commands_are_recognised_without_holding_back_other_requests() {
-        for text in ["Hide", "Hide the no", "Could you ask the app", "Stop listening and hide the", "Hide the notch for", "Berhenti dengerin dan"] {
+        for text in ["Hide", "Hide the no", "Could you ask the app", "Stop listening and hide the", "Hide the notch for", "Berhenti dengerin dan",
+            "隐藏浮", "停止监", "停止监听然后", "请帮我把刘海藏"] {
             assert!(may_become(text), "{text}");
         }
         for text in ["", "Open YouTube", "Open calculator", "Close the tab", "Scroll down", "Show me the weather",

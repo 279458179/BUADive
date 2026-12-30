@@ -1,0 +1,63 @@
+BUA Dive 简体中文适配 —— 本机验证记录
+日期：2026-12-30　环境：Windows 11 x64（16 逻辑处理器，无独显、无麦克风），Rust 1.99.1 (x86_64-pc-windows-msvc)，MSVC 14.44，Windows SDK 10.0.26100
+仓库：C:\Users\Administrator\DoubaoWork\chats\2026-12-30\new-chat-2\BUADive
+
+一、编译
+  cargo build --release -p buadive-app        → 通过，产出 target\release\buadive.exe（65.7 MB，含 install-voice / test-stt 子命令）
+  备注：本机 cargo 在 PowerShell 管道中偶发 rustc 卡死，需用 Start-Process 分离句柄并设置
+        RUSTFLAGS="-C debuginfo=0"、CARGO_INCREMENTAL=0（见 C:\temp\bua-setup\cr.ps1）。
+
+二、单元测试
+  cargo test -p buadive-core --lib            → 98 passed / 0 failed
+  cargo test -p buadive-voice --lib           → 53 total（52 passed / 1 ignored）  [含新增 zh_asr_misheard_wake_word_still_wakes]
+  cargo test -p buadive-app                   → 69 passed + 集成测试 1 / 7 / 1 全过（早前一次运行结果，此后仅改 core/voice 中文本地路由逻辑与测试）
+
+三、中文语音合成（TTS，Piper）
+  voice 安装：buadive.exe install-voice          → 下载 piper 运行时 + en_US-lessac-low + zh_CN-huayan-medium（固定 rev 6992629d，SHA-256 锁定）
+  zh_CN-huayan-medium.onnx        63201294 字节  9929917bf8cabb26fd528ea44d3a6699c11e87317a14765312420be230be0f3d
+  zh_CN-huayan-medium.onnx.json   4822 字节      d521dc45504a8ccc99e325822b35946dd701840bfb07e3dbb31a40929ed6a82b
+  MODEL_CARD                      276 字节       25d7d8f7a03e9382e629c5c4f074176e7ca84e08be12a873022e91fcac98c2c7
+  合成实测：3.93 s 中文音频，22050 Hz 单声道，峰值 32767；22050→16000 流式重采样单测通过。
+  踩坑：HuggingFace 2026-12-28 重训的 b35e8d7 版是 pinyin 音素，旧 piper 2023.11.14-2 运行时报
+        `"ai" is not a single codepoint`，因此固定到旧版 espeak cmn 音素。
+
+四、中文语音识别（ASR，Qwen3-ASR-0.6B Q4_K_M）
+  安装：buadive.exe install-voice --model qwen3
+        → %LOCALAPPDATA%\BUADive-Computer\voice-0.6\{transcribe.dll, onnxruntime.dll, silero_vad.onnx, Qwen3-ASR-0.6B-Q4_K_M.gguf(589560480), ggml*.dll}
+  模型加载：约 1.9–2.1 s（进程内一次）。
+
+  回放测试：6 句中文合成语音（16 kHz 单声道），buadive.exe test-stt --wav raw_tN.wav
+  #   原句                               FINAL                                        首次 partial      Finalize / 音频
+  t1  请帮我打开计算器。                  请帮我打开计算器。 ✔                         请帮我打开。      3271 ms / 2.15 s
+  t2  打开知乎，搜索今天的天气。            打开知乎，搜索今天的天气。 ✔                 打开至虎瘦。      3751 ms / 2.73 s
+  t3  嗯……把标题改成红色。                能把标题改成红色。（嗯→能）                  能把标题改。      3046 ms / 1.99 s
+  t4  停止监听。                          停止监听。 ✔                                 停止监听。       2722 ms / 1.33 s
+  t5  他说打开微信，但我现在不想用。        他说：“打开卫星，但我现在不想用。”（微信→卫星）   —              3818 ms
+  t6  嘿，Dive，打开记事本，然后输入早上好各位。 黑碟打开机，是本，然后输入“早上好，各位”。        —              7003 ms / 3.81 s
+
+  速度对比（t2，2.73 s 音频）：
+    voice.n_threads=4（默认） → Finalize 3751 ms
+    voice.n_threads=12        → Finalize 3634 ms
+    voice.use_vulkan=true     → 3791 ms（无独显，仍走 CPU 后端）
+  结论：RTF≈1.3–1.5，CPU 下比实时略慢，说完整句到出结果约 2–4 s；线程数几乎无收益，默认保持 4。
+
+五、“会不会乱点”修复与回归
+  1. chinese::target()：未知中文目标必须 ≥2 个字符才直通，单字 partial（“打开至”）不再变成 open 至。
+     回归：chinese::tests::real_asr_partials_never_become_local_commands
+           把所有实测 partial（打开至 / 能把标 / 能把标题改 / 黑碟打 / 黑碟打开 / 他说打开卫 / 打开机 / 是本）钉为 None，
+           “请帮我打开计算器。”→ open calculator，“打开卫星。”→ open wechat（同音纠偏），“他说打开微信，但我现在不想用。”→ None。
+  2. MISHEARD_TARGETS 同音纠偏（仅在动词后生效）：
+     卫星/威信/维信→微信，至虎/至乎/只乎→知乎，斗音→抖音，剪影→剪映，丁丁/钉丁→钉钉，记是本→记事本。
+  3. steerer::zh_dormant_wake 唤醒词别名：黑碟 / 黑叠 / 黑谍（实测 Dive→黑碟）。
+     回归：steerer::tests::zh_asr_misheard_wake_word_still_wakes
+  4. 旁话“他说……”本地路由 None，不触发动作；多分句“打开知乎，搜索……”只本地做第一步打开。
+
+六、界面截图
+  buadive.exe snap 生成 docs\zh-CN\screenshots\{models,tests,timeline,notch}.png；
+  已人工查看 models / timeline / notch-reading，中文渲染正常（微软雅黑粗/细回退）。
+
+七、仍未验证 / 已知限制
+  * 未做真麦克风 + 真人语音测试（沙箱环境无麦克风），以上 ASR 数据来自合成语音回放，真人识别率通常会好于合成音。
+  * 中英混说（Dive + 中文）识别率明显下降，靠唤醒别名与纠偏表兜底，不能保证 100%。
+  * 无独显环境下无法验证 Vulkan 加速收益；若用户机器有 NVIDIA/AMD 独显，可在 config.json 的 voice.use_vulkan=true 再测速。
+  * 界面字符串仍有少量动态拼接/日志/托盘英文（未逐页穷尽）。

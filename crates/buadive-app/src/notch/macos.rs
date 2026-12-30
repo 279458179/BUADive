@@ -1,4 +1,5 @@
 //! AppKit host for the notch. A worker thread runs the animation, the main thread owns the panel.
+use buadive_core::i18n::tr_static as tr_ui;
 use super::*;
 use crate::companion::CompanionState;
 use buadive_cursor::panel::{image_from_pixmap, new_panel, on_main, show_image};
@@ -177,11 +178,11 @@ fn create(mtm: MainThreadMarker, open_companion: Arc<AtomicBool>, quit: Arc<Atom
     panel.setIgnoresMouseEvents(false);
 
     let logo = include_bytes!(concat!(env!("OUT_DIR"), "/logo.rgba")).to_vec();
-    let spec = TraySpec::new("buadive", "BUA Dive", TrayIcon::rgba(256, 256, logo))
+    let spec = TraySpec::new("buadive", tr_ui("BUA Dive"), TrayIcon::rgba(256, 256, logo))
         .tooltip("BUA Dive · Click to toggle the mic · Right-click to open or quit")
         .menu(vec![
-            TrayItem::action(TrayCommand::Open.id().to_string(), "Open BUA Dive"),
-            TrayItem::action(TrayCommand::Quit.id().to_string(), "Quit BUA Dive"),
+            TrayItem::action(TrayCommand::Open.id().to_string(), tr_ui("Open BUA Dive")),
+            TrayItem::action(TrayCommand::Quit.id().to_string(), tr_ui("Quit BUA Dive")),
         ]);
     let tray = Tray::new(spec, move |event| match event {
         TrayEvent::Activate { .. } => send(Input::Toggle),
@@ -201,7 +202,7 @@ fn create(mtm: MainThreadMarker, open_companion: Arc<AtomicBool>, quit: Arc<Atom
 
 pub(super) fn run_notch_window(shared: Arc<NotchShared>) -> Result<()> {
     let (tx, rx) = channel();
-    INPUT.set(tx).map_err(|_| anyhow!("The notch is already running"))?;
+    INPUT.set(tx).map_err(|_| anyhow!(tr_ui("The notch is already running")))?;
     let (open_companion, quit) = (Arc::clone(&shared.open_companion), Arc::clone(&shared.quit));
     on_main(move |mtm| create(mtm, open_companion, quit));
     wake();
@@ -413,13 +414,13 @@ pub fn registered() -> bool {
 pub fn rebind(previous: &str, requested: &str) -> Result<()> {
     let chord = parse_hotkey(requested)?;
     let mut slot = HOTKEY.lock();
-    let (handle, id) = slot.as_mut().ok_or_else(|| anyhow!("The notch is still starting"))?;
+    let (handle, id) = slot.as_mut().ok_or_else(|| anyhow!(tr_ui("The notch is still starting")))?;
     if id.is_some() && parse_hotkey(previous).ok().as_ref() == Some(&chord) {
         return Ok(());
     }
     let new = handle
         .register_shortcut(chord, |_, _| send(Input::Toggle))
-        .map_err(|_| anyhow!("Shortcut unavailable. Try a different combination."))?;
+        .map_err(|_| anyhow!(tr_ui("Shortcut unavailable. Try a different combination.")))?;
     if let Some(old) = id.replace(new) {
         let _ = handle.unregister_shortcut(old);
     }
@@ -442,7 +443,7 @@ mod tests {
         for valid in ["Alt+Shift+Space", "Cmd+Shift+K", " Ctrl + alt + k ", "Shift+F9"] {
             assert!(parse_hotkey(valid).is_ok(), "{valid}");
         }
-        for invalid in ["", "Alt", "A", "Alt+Shift+X+Y", "Ctrl+Ctrl+K", "Alt+Unknown"] {
+        for invalid in ["", tr_ui("Alt"), "A", "Alt+Shift+X+Y", "Ctrl+Ctrl+K", "Alt+Unknown"] {
             assert!(parse_hotkey(invalid).is_err(), "{invalid}");
         }
     }

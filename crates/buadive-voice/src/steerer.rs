@@ -6,6 +6,24 @@ pub fn next_session() -> u64 {
     NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
+/// 中文没有空格：汉字逐字切分，其余按空白切分；纯英文与 `split_whitespace` 完全一致。
+fn split_words(text: &str) -> Vec<String> {
+    if buadive_core::chinese::has_chinese(text) {
+        buadive_core::chinese::tokens(text)
+    } else {
+        text.split_whitespace().map(str::to_string).collect()
+    }
+}
+
+/// 与 `split_words` 配对：含汉字时汉字之间不留空格，其余情况用单个空格连接。
+fn join_words(words: &[String]) -> String {
+    if words.iter().any(|w| buadive_core::chinese::has_chinese(w)) {
+        buadive_core::chinese::join_tokens(words)
+    } else {
+        words.join(" ")
+    }
+}
+
 /// Incremental ~3-word mid-flight steerer shared by BOTH local streaming voice and live notch text input.
 ///
 /// Example:
@@ -102,7 +120,7 @@ impl IncrementalWordSteerer {
 
     /// Stable normalized prefix shared across successive hypotheses of this utterance.
     pub fn stable_prefix(&self) -> String {
-        self.stable_prefix_words.join(" ")
+        join_words(&self.stable_prefix_words)
     }
 
     /// Active provisional tail following `stable_prefix`.
@@ -110,7 +128,7 @@ impl IncrementalWordSteerer {
         if self.last_steered_words.len() <= self.stable_prefix_words.len() {
             return String::new();
         }
-        self.last_steered_words[self.stable_prefix_words.len()..].join(" ")
+        join_words(&self.last_steered_words[self.stable_prefix_words.len()..])
     }
 
     /// Adaptive Dive 2 steering policy (DIVE2.md §Voice):
@@ -146,8 +164,8 @@ impl IncrementalWordSteerer {
             }
             SteerSignal::DirectLocal if !self.has_started => {
                 let has_boundary = raw_text.ends_with(char::is_whitespace)
-                    || raw_text.ends_with(['.', '!', '?', ',']);
-                let words: Vec<String> = trimmed.split_whitespace().map(|s| s.to_string()).collect();
+                    || raw_text.ends_with(['.', '!', '?', ',', '。', '！', '？', '，', '、', '；']);
+                let words: Vec<String> = split_words(trimmed);
                 let agreed_twice = !words.is_empty()
                     && normalized_tokens_eq(&words, &self.prev_hypothesis_words);
                 if (has_boundary || agreed_twice) && words.len() >= 2 && words.len() < self.stride {
@@ -156,7 +174,7 @@ impl IncrementalWordSteerer {
                     self.last_steered_words = words.clone();
                     self.has_started = true;
                     self.revision += 1;
-                    let full = words.join(" ");
+                    let full = join_words(&words);
                     return (
                         SteerDecision::EmitPartial {
                             full: full.clone(),
@@ -251,7 +269,10 @@ impl IncrementalWordSteerer {
         if !self.has_started && buadive_core::app_command::may_become(trimmed) {
             return SteerDecision::None;
         }
-        let all_words: Vec<String> = trimmed.split_whitespace().map(|s| s.to_string()).collect();
+        let all_words: Vec<String> = match buadive_core::to_english(trimmed) {
+            Some(en) if buadive_core::chinese::has_chinese(trimmed) && en.is_ascii() => split_words(&en),
+            _ => split_words(trimmed),
+        };
 
         // Update longest common stable prefix across successive raw hypotheses.
         let agreed_len = common_normalized_prefix_len(&self.prev_hypothesis_words, &all_words);
@@ -264,7 +285,7 @@ impl IncrementalWordSteerer {
         // If two successive hypotheses agreed verbatim on the full token list, treat the final
         // token as closed too (D4.1 §2).
         let has_boundary = raw_text.ends_with(char::is_whitespace)
-            || raw_text.ends_with(['.', '!', '?', ',']);
+            || raw_text.ends_with(['.', '!', '?', ',', '。', '！', '？', '，', '、', '；']);
         let hold_trailing = !has_boundary && (require_word_boundary || !prev_hyp_eq);
         let complete_words: &[String] = if hold_trailing {
             if all_words.len() <= 1 {
@@ -288,8 +309,8 @@ impl IncrementalWordSteerer {
                 return SteerDecision::None;
             }
             if diverged {
-                let delta = complete_words[lcp..].join(" ");
-                let full = complete_words.join(" ");
+                let delta = join_words(&complete_words[lcp..]);
+                let full = join_words(complete_words);
                 let wc = complete_words.len();
                 self.last_steered_words = complete_words.to_vec();
                 return SteerDecision::EmitPartial {
@@ -320,8 +341,8 @@ impl IncrementalWordSteerer {
             &complete_words[..prev_len + self.stride]
         };
         let delta_words = &complete_words[prev_len..];
-        let delta = delta_words.join(" ");
-        let full = complete_words.join(" ");
+        let delta = join_words(delta_words);
+        let full = join_words(complete_words);
         let is_initial = !self.has_started;
 
         self.last_steered_words = complete_words.to_vec();
@@ -345,20 +366,20 @@ impl IncrementalWordSteerer {
             self.reset();
             return None;
         }
-        let words: Vec<String> = trimmed.split_whitespace().map(|s| s.to_string()).collect();
+        let words: Vec<String> = split_words(trimmed);
         let prev_len = self.last_steered_words.len();
         let exact_match = words == self.last_steered_words
             || (self.has_started && normalized_tokens_eq(&words, &self.last_steered_words));
         let final_rev = self.revision + 1;
         let is_initial = !self.has_started;
-        let full = words.join(" ");
+        let full = join_words(&words);
         let word_count = words.len();
         let delta = if exact_match {
             None
         } else if words.len() > prev_len
             && common_normalized_prefix_len(&self.last_steered_words, &words) == prev_len
         {
-            Some(words[prev_len..].join(" "))
+            Some(join_words(&words[prev_len..]))
         } else {
             Some(full.clone())
         };
@@ -412,6 +433,14 @@ fn normalized_tokens_eq(a: &[String], b: &[String]) -> bool {
 /// if the ONLY non-filler token so far is a bare transitive verb with no target yet
 /// (e.g. `"Can you open"` -> waits ~250ms for `"Can you open Paint"`!).
 fn has_actionable_starter(words: &[String]) -> bool {
+    let joined: String = words.concat();
+    if buadive_core::chinese::has_chinese(&joined) {
+        // 只说了"嗯 / 那个 / 请"等语气词，或者只说了"打开"这种还没带宾语的动词 → 继续等。
+        if joined.chars().all(|c| c.is_whitespace() || buadive_core::chinese::is_filler(&c.to_string())) {
+            return false;
+        }
+        return !buadive_core::chinese::is_bare_verb(&joined);
+    }
     let meaningful: Vec<String> = words
         .iter()
         .map(|w| {
@@ -484,7 +513,7 @@ fn has_actionable_starter(words: &[String]) -> bool {
 }
 
 pub fn has_actionable_text(raw: &str) -> bool {
-    let words: Vec<String> = raw.split_whitespace().map(|s| s.to_string()).collect();
+    let words: Vec<String> = split_words(raw);
     has_actionable_content(&words) || buadive_core::steer::pointing_question(raw)
 }
 
@@ -555,6 +584,7 @@ pub fn classify_speech_signal(raw: &str) -> SteerSignal {
     }
 
     if is_complete_two_word_local(text)
+        && !buadive_core::chinese::is_unfinished(raw)
         && !buadive_core::russian::may_continue(raw)
         && !buadive_core::arabic::may_continue(raw)
         && !buadive_core::romanian::may_continue(raw)
@@ -615,7 +645,8 @@ pub(crate) fn has_actionable_content(words: &[String]) -> bool {
 }
 
 fn is_filler_word(clean: &str) -> bool {
-    buadive_core::russian::is_filler(clean)
+    buadive_core::chinese::is_filler(clean)
+        || buadive_core::russian::is_filler(clean)
         || buadive_core::arabic::is_filler(clean)
         || buadive_core::romanian::is_filler(clean)
         || buadive_core::french::is_filler(clean)
@@ -738,6 +769,9 @@ pub fn classify_dormant_wake(transcript: &str, wake_word: &str) -> DormantWakeDe
         return DormantWakeDecision::None;
     }
     let low = clean.to_ascii_lowercase();
+    if buadive_core::chinese::has_chinese(&clean) {
+        return zh_dormant_wake(&low, &wake);
+    }
     let tokens: Vec<&str> = low.split_whitespace().collect();
     if tokens.is_empty() {
         return DormantWakeDecision::None;
@@ -787,8 +821,70 @@ pub fn classify_dormant_wake(transcript: &str, wake_word: &str) -> DormantWakeDe
     }
 }
 
+/// 中文（或中英混说）的唤醒词判断："嘿 Dive，打开计算器" → Direct、"你好 dive" → AmbiguousBare。
+fn zh_dormant_wake(low: &str, wake: &str) -> DormantWakeDecision {
+    let trim = |t: &str| t.trim_start_matches(|c: char| c.is_whitespace() || matches!(c, ',' | '，' | '.' | '。' | '!' | '！' | ':' | '：')).to_string();
+    let mut rest = trim(low);
+    loop {
+        let before = rest.clone();
+        for g in ["嘿", "嗨", "你好", "喂", "哎", "那个", "嗯", "hey", "hi", "hello", "ok", "okay", "yo"] {
+            if let Some(t) = rest.strip_prefix(g) {
+                // Avoid chewing into a real word ("hi" of "highlight").
+                if g.is_ascii() && t.starts_with(|c: char| c.is_ascii_alphanumeric()) {
+                    continue;
+                }
+                if !t.is_empty() {
+                    rest = trim(t);
+                    break;
+                }
+            }
+        }
+        if rest == before {
+            break;
+        }
+    }
+    // "黑碟 / 黑叠 / 黑谍" 是 Qwen3-ASR 对英文唤醒词 "Dive" 的常见同音误识。
+    let names: &[&str] = if wake == "skydive" || wake == "buadive" {
+        &["skydive", "bua dive", "buadive", "dive", "小dive", "黑碟", "黑叠", "黑谍"]
+    } else {
+        &[wake, "skydive", "bua dive", "buadive", "dive", "小dive", "黑碟", "黑叠", "黑谍"]
+    };
+    let Some(tail) = names.iter().find_map(|n| rest.strip_prefix(n)) else {
+        return DormantWakeDecision::None;
+    };
+    let tail = trim(tail);
+    if tail.is_empty() {
+        return DormantWakeDecision::AmbiguousBare;
+    }
+    // "dive 的仓库""dive 项目怎么样" → side talk; "diver" → different word.
+    if tail.starts_with(|c: char| c.is_ascii_alphanumeric())
+        || ["的", "是", "这个", "那个", "项目", "仓库", "代码", "版本"].iter().any(|w| tail.starts_with(w))
+    {
+        return DormantWakeDecision::None;
+    }
+    let command = tail.trim_end_matches(['.', '。', ',', '，', '!', '！']).to_string();
+    if command.is_empty() {
+        DormantWakeDecision::AmbiguousBare
+    } else {
+        DormantWakeDecision::Direct { command }
+    }
+}
+
 /// Standby requires an explicit greeting. Never wake on a bare product name.
 pub(crate) fn hey_dive(transcript: &str) -> Option<String> {
+    if buadive_core::chinese::has_chinese(transcript) {
+        let low = transcript.trim().to_lowercase();
+        let trimmed = low.trim_start_matches(|c: char| c.is_whitespace() || matches!(c, ',' | '，' | '.' | '。'));
+        let greeted = ["嘿", "嗨", "你好", "喂", "哎"].iter().any(|g| trimmed.starts_with(g));
+        if !greeted {
+            return None;
+        }
+        return match classify_dormant_wake(transcript, "dive") {
+            DormantWakeDecision::None => None,
+            DormantWakeDecision::AmbiguousBare => Some(String::new()),
+            DormantWakeDecision::Direct { command } => Some(command),
+        };
+    }
     let first = transcript.split_whitespace().next()?.trim_matches([',', '.', '!', '?']);
     if !first.eq_ignore_ascii_case("hey") {
         return None;
@@ -1224,5 +1320,16 @@ mod tests {
             .unwrap();
         assert_eq!(fin2.full, "No, I said switch the account to GameSome.");
         assert!(fin2.text_changed);
+    }
+
+    #[test]
+    fn zh_asr_misheard_wake_word_still_wakes() {
+        // Qwen3-ASR 实测把 “嘿，Dive，打开记事本” 识别成了 “黑碟打开记事本...” 的形式。
+        match classify_dormant_wake("黑碟，打开记事本", "dive") {
+            DormantWakeDecision::Direct { command } => assert!(command.contains("打开记事本"), "{command}"),
+            other => panic!("expected Direct, got {other:?}"),
+        }
+        assert!(matches!(classify_dormant_wake("黑叠", "dive"), DormantWakeDecision::AmbiguousBare));
+        assert!(matches!(classify_dormant_wake("黑碟的仓库怎么建", "dive"), DormantWakeDecision::None));
     }
 }

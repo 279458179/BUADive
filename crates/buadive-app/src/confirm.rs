@@ -11,6 +11,7 @@
 //! - Also responds to mouse clicks (**Allow**, **Deny**, **Bypass all**) and keyboard
 //!   (`Y` = Allow, `N` / `Esc` = Deny)
 
+use buadive_core::i18n::tr_static as tr_ui;
 use buadive_core::SteeringHub;
 use buadive_cursor::set_confirm_dialog_hwnd;
 use buadive_cursor::typography::{draw_text, inter, measure_text};
@@ -79,7 +80,7 @@ impl ConfirmRequest {
             "Action: {}\nTarget: {}",
             self.action.trim(),
             if self.target.trim().is_empty() {
-                "Active window"
+                tr_ui("Active window")
             } else {
                 self.target.trim()
             }
@@ -111,6 +112,12 @@ pub fn classify_voice_approval(transcript: &str) -> Option<ConfirmOutcome> {
         return Some(if approved { ConfirmOutcome::Approved } else { ConfirmOutcome::Denied });
     }
     if let Some(approved) = buadive_core::french::answer(transcript) {
+        return Some(if approved { ConfirmOutcome::Approved } else { ConfirmOutcome::Denied });
+    }
+    if buadive_core::chinese::is_bypass(transcript) {
+        return Some(ConfirmOutcome::BypassAll);
+    }
+    if let Some(approved) = buadive_core::chinese::answer(transcript) {
         return Some(if approved { ConfirmOutcome::Approved } else { ConfirmOutcome::Denied });
     }
     let norm: String = transcript
@@ -372,7 +379,7 @@ pub fn render_confirm_card_pixmap(
         draw_text(
             &mut pm,
             fb,
-            "Confirm action",
+            tr_ui("Confirm action"),
             14.0 * scale,
             (38.0 * scale).round() as i32,
             (29.5 * scale).round() as i32,
@@ -416,13 +423,13 @@ pub fn render_confirm_card_pixmap(
 
     // Action + Target lines
     let action_line = truncate_to_width(
-        if req.action.trim().is_empty() { "Consequential action" } else { req.action.trim() },
+        if req.action.trim().is_empty() { tr_ui("Consequential action") } else { req.action.trim() },
         (lw - 36.0) * scale,
         13.2 * scale,
         font_bold,
     );
     let target_raw = if req.target.trim().is_empty() {
-        "Active window".to_string()
+        tr_ui("Active window").to_string()
     } else {
         req.target.trim().to_string()
     };
@@ -467,7 +474,7 @@ pub fn render_confirm_card_pixmap(
         pm.stroke_path(&p, &paint, &Stroke { width: 1.0, ..Stroke::default() }, tr, None);
     }
     if let Some(fr) = font_reg {
-        let lbl = "Bypass all";
+        let lbl = tr_ui("Bypass all");
         let tw = measure_text(lbl, 11.5 * scale, Some(fr)) / scale;
         draw_text(
             &mut pm,
@@ -493,7 +500,7 @@ pub fn render_confirm_card_pixmap(
         pm.stroke_path(&p, &paint, &Stroke { width: 1.0, ..Stroke::default() }, tr, None);
     }
     if let Some(fb) = font_bold {
-        let lbl = "Deny";
+        let lbl = tr_ui("Deny");
         let tw = measure_text(lbl, 12.0 * scale, Some(fb)) / scale;
         draw_text(
             &mut pm,
@@ -517,7 +524,7 @@ pub fn render_confirm_card_pixmap(
         pm.fill_path(&p, &paint, FillRule::Winding, tr, None);
     }
     if let Some(fb) = font_bold {
-        let lbl = "Allow";
+        let lbl = tr_ui("Allow");
         let tw = measure_text(lbl, 12.0 * scale, Some(fb)) / scale;
         draw_text(
             &mut pm,
@@ -915,10 +922,10 @@ mod tests {
 
     #[test]
     fn voice_yes_no_and_bypass_phrases_classify_accurately() {
-        for yes in ["Yes", "yeah go ahead", "allow it", "approve", "send it", "okay"] {
+        for yes in [tr_ui("Yes"), "yeah go ahead", "allow it", "approve", "send it", "okay"] {
             assert_eq!(classify_voice_approval(yes), Some(ConfirmOutcome::Approved), "{yes}");
         }
-        for no in ["No", "nope", "cancel", "deny", "stop", "don't do it", "never mind"] {
+        for no in [tr_ui("No"), "nope", "cancel", "deny", "stop", "don't do it", "never mind"] {
             assert_eq!(classify_voice_approval(no), Some(ConfirmOutcome::Denied), "{no}");
         }
         for bypass in ["bypass all", "always allow", "stop asking", "bypass permissions"] {
@@ -930,14 +937,14 @@ mod tests {
     #[test]
     fn a_refusal_wins_over_a_bypass_phrase() {
         for no in [
-            "No, don't bypass", "Don't bypass all", "Do not bypass permissions", "Never bypass", "Bypass? No!",
+            tr_ui("No, don't bypass"), "Don't bypass all", "Do not bypass permissions", "Never bypass", "Bypass? No!",
             "Don't always allow", "No, don’t always allow it", "Don't stop asking",
         ] {
             assert_eq!(classify_voice_approval(no), Some(ConfirmOutcome::Denied), "{no}");
         }
         // These contain "stop" or "don't" themselves, which is not a refusal.
         for bypass in [
-            "Stop asking", "Don't ask again", "Do not ask again", "Yes, don't ask again",
+            "Stop asking", tr_ui("Don't ask again"), "Do not ask again", "Yes, don't ask again",
             "Always allow, don't ask again", "Bypass all and stop asking",
         ] {
             assert_eq!(classify_voice_approval(bypass), Some(ConfirmOutcome::BypassAll), "{bypass}");
@@ -1058,9 +1065,9 @@ from gi.repository import Gtk
 dialog = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, text="BUA Dive — Confirm")
 dialog.set_title("BUA Dive — Confirm")
 dialog.format_secondary_text(sys.stdin.read())
-dialog.add_button("Bypass all", 12)
-dialog.add_button("Deny", 10)
-dialog.add_button("Allow", 11)
+dialog.add_button(tr_ui("Bypass all"), 12)
+dialog.add_button(tr_ui("Deny"), 10)
+dialog.add_button(tr_ui("Allow"), 11)
 dialog.set_default_response(10)
 dialog.set_keep_above(True)
 answer = dialog.run()

@@ -20,6 +20,7 @@ fn command(goal: &str) -> String {
         .or_else(|| buadive_core::arabic::command(goal))
         .or_else(|| buadive_core::romanian::command(goal))
         .or_else(|| buadive_core::french::command(goal))
+        .or_else(|| buadive_core::chinese::command(goal))
         // Only acts when an installed program has this name.
         .or_else(|| buadive_core::french::program_name(goal).map(|name| format!("open {name}")))
     {
@@ -144,6 +145,43 @@ fn known_site_url(name: &str) -> Option<&'static str> {
         }
         "krillion" | "krillian" | "krilion" | "krilian" | "grillian" | "guralian" | "crillion"
         | "krillion game" => Some("https://krillion.io/"),
+        _ => chinese_site_url(name),
+    }
+}
+
+/// 中文常用网站（由 `buadive_core::chinese` 的规范名映射而来），本地直达，不经过模型。
+pub(crate) fn chinese_site_url(name: &str) -> Option<&'static str> {
+    match name {
+        "baidu" => Some("https://www.baidu.com/"),
+        "bilibili" => Some("https://www.bilibili.com/"),
+        "zhihu" => Some("https://www.zhihu.com/"),
+        "weibo" => Some("https://weibo.com/"),
+        "taobao" => Some("https://www.taobao.com/"),
+        "tmall" => Some("https://www.tmall.com/"),
+        "jd" => Some("https://www.jd.com/"),
+        "pinduoduo" => Some("https://www.pinduoduo.com/"),
+        "xiaohongshu" => Some("https://www.xiaohongshu.com/"),
+        "douban" => Some("https://www.douban.com/"),
+        "netease" => Some("https://www.163.com/"),
+        "qq site" => Some("https://www.qq.com/"),
+        "youku" => Some("https://www.youku.com/"),
+        "iqiyi" => Some("https://www.iqiyi.com/"),
+        "kuaishou" => Some("https://www.kuaishou.com/"),
+        "csdn" => Some("https://www.csdn.net/"),
+        "juejin" => Some("https://juejin.cn/"),
+        "gitee" => Some("https://gitee.com/"),
+        "yuque" => Some("https://www.yuque.com/"),
+        "tencent docs" => Some("https://docs.qq.com/"),
+        "amap" => Some("https://www.amap.com/"),
+        "baidu map" => Some("https://map.baidu.com/"),
+        "toutiao" => Some("https://www.toutiao.com/"),
+        "douyin web" => Some("https://www.douyin.com/"),
+        "12306" => Some("https://www.12306.cn/"),
+        "meituan" => Some("https://www.meituan.com/"),
+        "dianping" => Some("https://www.dianping.com/"),
+        "1688" => Some("https://www.1688.com/"),
+        "ctrip" => Some("https://www.ctrip.com/"),
+        "pixiv" => Some("https://www.pixiv.net/"),
         _ => None,
     }
 }
@@ -447,6 +485,9 @@ pub fn launch_with_catalog_state(
         "google drive" | "drive" => Some(("open_url", json!({"url":"https://drive.google.com/"}))),
         "google calendar" | "calendar" => Some(("open_url", json!({"url":"https://calendar.google.com/"}))),
         "google maps" | "maps" => Some(("open_url", json!({"url":"https://maps.google.com/"}))),
+        name if chinese_site_url(name).is_some() => {
+            Some(("open_url", json!({"url": chinese_site_url(name).unwrap()})))
+        }
         "browser" | "my browser" | "the browser" | "web browser" => {
             Some(("window_control", json!({"action":"focus","title":"browser"})))
         }

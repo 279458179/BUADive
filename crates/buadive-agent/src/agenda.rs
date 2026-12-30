@@ -228,6 +228,7 @@ pub(crate) fn unfinished_request(s: &str) -> bool {
         || buadive_core::arabic::is_unfinished(s)
         || buadive_core::romanian::is_unfinished(s)
         || buadive_core::french::is_unfinished(s)
+        || buadive_core::chinese::is_unfinished(s)
     {
         return true;
     }
@@ -269,7 +270,7 @@ pub(crate) enum SpeechRouteKind {
 /// an active task (e.g. drawing a house) or get appended to its goal. Dictation commands like
 /// `"Draft a reply saying thank you"` return `false` because they carry an action verb & payload.
 pub(crate) fn is_standalone_acknowledgment(raw_text: &str) -> bool {
-    if buadive_core::french::is_thanks(raw_text) {
+    if buadive_core::french::is_thanks(raw_text) || buadive_core::chinese::is_thanks(raw_text) {
         return true;
     }
     let raw = clean(raw_text);
@@ -427,6 +428,7 @@ pub(crate) fn is_destructive_goal(goal: &str) -> bool {
     .iter()
     .any(|kw| low == *kw || low.starts_with(kw) || low.contains(&format!(" {kw}")))
         || buadive_core::french::is_destructive(goal)
+        || buadive_core::chinese::is_destructive(goal)
 }
 
 fn norm_words(s: &str) -> Vec<String> {

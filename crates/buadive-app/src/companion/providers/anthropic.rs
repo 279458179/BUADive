@@ -1,5 +1,6 @@
 //! Anthropic BYOK provider card.
 
+use buadive_core::i18n::tr_static as tr_ui;
 use super::super::*;
 use super::ByokUi;
 

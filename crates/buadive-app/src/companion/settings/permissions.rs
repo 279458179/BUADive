@@ -1,4 +1,5 @@
 //! macOS access that BUA Dive needs, with ways to fix what is missing.
+use buadive_core::i18n::tr_static as tr_ui;
 use super::super::*;
 use std::process::Command;
 
@@ -58,21 +59,21 @@ struct Item {
 }
 
 const SCREEN: Item = Item {
-    title: "Screen Recording",
-    purpose: "Required to see the screen and take screenshots.",
+    title: tr_ui("Screen Recording"),
+    purpose: tr_ui("Required to see the screen and take screenshots."),
     service: "ScreenCapture",
     pane: "Privacy_ScreenCapture",
 };
 const ACCESSIBILITY: Item = Item {
-    title: "Accessibility",
-    purpose: "Required to read apps, click and type.",
-    service: "Accessibility",
+    title: tr_ui("Accessibility"),
+    purpose: tr_ui("Required to read apps, click and type."),
+    service: tr_ui("Accessibility"),
     pane: "Privacy_Accessibility",
 };
 const MICROPHONE: Item = Item {
-    title: "Microphone",
-    purpose: "Only needed for spoken commands.",
-    service: "Microphone",
+    title: tr_ui("Microphone"),
+    purpose: tr_ui("Only needed for spoken commands."),
+    service: tr_ui("Microphone"),
     pane: "Privacy_Microphone",
 };
 
@@ -114,11 +115,11 @@ fn permission_row(item: &'static Item, access: Access, bundled: bool, k: &Kit, s
     let mut actions = row().gap(8.).items_center();
     if access == Access::Off {
         if bundled {
-            actions = actions.child(Button::new("Reset").variant(ButtonVariant::GhostMuted)
+            actions = actions.child(Button::new(tr_ui("Reset")).variant(ButtonVariant::GhostMuted)
                 .on_press(|s: &mut CompanionState| reset(s, item))
                 .build(k).key(format!("permission-reset-{}", item.service)));
         }
-        actions = actions.child(Button::new("Open System Settings")
+        actions = actions.child(Button::new(tr_ui("Open System Settings"))
             .on_press(|s: &mut CompanionState| open_settings(s, item))
             .build(k).key(format!("permission-open-{}", item.service)));
     }
@@ -143,13 +144,13 @@ pub(super) fn permission_settings(s: &CompanionState, k: &Kit, stack: bool) -> E
     } else {
         "Turn on the terminal that runs BUA Dive in System Settings, then restart that terminal."
     };
-    section_card("Permissions", col().w_full().gap(10.)
+    section_card(tr_ui("Permissions"), col().w_full().gap(10.)
         .child(field_label(summary))
         .child(permission_row(&SCREEN, p.screen, p.bundled, k, stack))
         .child(permission_row(&ACCESSIBILITY, p.accessibility, p.bundled, k, stack))
         .child(permission_row(&MICROPHONE, p.microphone, p.bundled, k, stack))
         .children(any_off.then(|| field_label(help)))
-        .child(row().child(Button::new("Check again").variant(ButtonVariant::GhostMuted)
+        .child(row().child(Button::new(tr_ui("Check again")).variant(ButtonVariant::GhostMuted)
             .on_press(|s: &mut CompanionState| s.permissions = Permissions::check())
             .build(k).key("permissions-check"))))
 }

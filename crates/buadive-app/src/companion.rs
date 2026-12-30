@@ -1,3 +1,4 @@
+use buadive_core::i18n::tr_static as tr_ui;
 mod accounts;
 mod layout;
 mod providers;
@@ -355,7 +356,7 @@ impl CompanionState {
             model_picker: SelectState::new(),
             microphone_picker: SelectState::new(),
             legacy_speech_picker: SelectState::new(),
-            update_status: "Automatic updates enabled".into(),
+            update_status: tr_ui("Automatic updates enabled").into(),
             checking: false,
             connecting: None,
             signout_confirm: None,
@@ -457,8 +458,8 @@ impl CompanionState {
             buadive_core::TraceEvent::new(
                 2,
                 TraceEventKind::RunCompleted,
-                "Done",
-                "Opened YouTube and navigated to MrBeast's channel videos.",
+                tr_ui("Done"),
+                tr_ui("Opened YouTube and navigated to MrBeast's channel videos."),
             )
             .with_duration(6420),
         );
@@ -506,7 +507,7 @@ impl CompanionState {
             model_picker: SelectState::new(),
             microphone_picker: SelectState::new(),
             legacy_speech_picker: SelectState::new(),
-            update_status: "Automatic updates enabled".into(),
+            update_status: tr_ui("Automatic updates enabled").into(),
             checking: false,
             connecting: None,
             signout_confirm: None,
@@ -539,7 +540,7 @@ impl CompanionState {
                 thinking_text: "Open MrBeast channel videos directly via fast-path URL.".into(),
                 tool_text: "Opening youtube.com/@MrBeast (485ms)".into(),
                 tool_history: vec!["Opening youtube.com/@MrBeast (485ms)".into()],
-                output_text: "Opened YouTube and navigated to MrBeast's channel videos.".into(),
+                output_text: tr_ui("Opened YouTube and navigated to MrBeast's channel videos.").into(),
                 output_updated_at: None,
                 ..LiveStatus::default()
             },
@@ -561,15 +562,15 @@ impl CompanionState {
                 ProviderStatus {
                     kind: ProviderKind::Antigravity,
                     id: "antigravity".into(),
-                    label: "Antigravity (agy acp)".into(),
-                    short_label: "Antigravity".into(),
+                    label: tr_ui("Antigravity (agy acp)").into(),
+                    short_label: tr_ui("Antigravity").into(),
                     command: "agy".into(),
                     installed: true,
                     outdated: None,
                     signed_in: Some(true),
                     account_email: None,
                     executable_path: Some(r"C:\Users\alish\AppData\Local\agy\bin\agy.EXE".into()),
-                    protocol: "acp-stdio (warm)".into(),
+                    protocol: tr_ui("acp-stdio (warm)").into(),
                     login_command: "agy acp --login".into(),
                     supports_effort: true,
                     effort_levels: vec!["low".into(), "medium".into(), "high".into(), "xhigh".into()],
@@ -577,20 +578,20 @@ impl CompanionState {
                     models: vec![
                         ModelInfo {
                             id: "gemini-helium".into(),
-                            name: "Gemini Helium".into(),
-                            description: "Ultra-fast default".into(),
+                            name: tr_ui("Gemini Helium").into(),
+                            description: tr_ui("Ultra-fast default").into(),
                             supported_efforts: vec!["low".into(), "medium".into(), "high".into(), "xhigh".into()],
                         },
                         ModelInfo {
                             id: "gemini-4-neon".into(),
-                            name: "Gemini Neon".into(),
-                            description: "Balanced reasoning".into(),
+                            name: tr_ui("Gemini Neon").into(),
+                            description: tr_ui("Balanced reasoning").into(),
                             supported_efforts: vec!["low".into(), "medium".into(), "high".into(), "xhigh".into()],
                         },
                         ModelInfo {
                             id: "gemini-4-carbon".into(),
-                            name: "Gemini Carbon".into(),
-                            description: "Deep reasoning".into(),
+                            name: tr_ui("Gemini Carbon").into(),
+                            description: tr_ui("Deep reasoning").into(),
                             supported_efforts: vec!["low".into(), "medium".into(), "high".into()],
                         },
                     ],
@@ -599,7 +600,7 @@ impl CompanionState {
                 ProviderStatus {
                     kind: ProviderKind::Codex,
                     id: "codex".into(),
-                    label: "OpenAI Codex".into(),
+                    label: tr_ui("OpenAI Codex").into(),
                     short_label: "Codex".into(),
                     command: "codex".into(),
                     installed: true,
@@ -615,7 +616,7 @@ impl CompanionState {
                     models: vec![ModelInfo {
                         id: "gpt-6.3-astra".into(),
                         name: "GPT-6.3-Astra".into(),
-                        description: "OpenAI Codex flagship".into(),
+                        description: tr_ui("OpenAI Codex flagship").into(),
                         supported_efforts: vec!["low".into(), "medium".into(), "high".into(), "xhigh".into()],
                     }],
                     source: "live-rpc".into(),
@@ -623,7 +624,7 @@ impl CompanionState {
                 ProviderStatus {
                     kind: ProviderKind::Claude,
                     id: "claude".into(),
-                    label: "Claude Code".into(),
+                    label: tr_ui("Claude Code").into(),
                     short_label: "Claude".into(),
                     command: "claude".into(),
                     installed: true,
@@ -638,8 +639,8 @@ impl CompanionState {
                     supports_vision: true,
                     models: vec![ModelInfo {
                         id: "sonnet".into(),
-                        name: "Claude Sonnet".into(),
-                        description: "Fast Claude model".into(),
+                        name: tr_ui("Claude Sonnet").into(),
+                        description: tr_ui("Fast Claude model").into(),
                         supported_efforts: vec!["low".into(), "medium".into(), "high".into()],
                     }],
                     source: "catalog".into(),
@@ -690,7 +691,7 @@ impl CompanionState {
         self.runs = deps.harness.traces.runs();
         self.active_lens_label = deps.harness.lens.current().map(|sel| {
             let win = if sel.window_title.is_empty() {
-                "selected region".to_string()
+                tr_ui("selected region").to_string()
             } else {
                 truncate(&sel.window_title, 28)
             };
@@ -830,7 +831,7 @@ impl CompanionState {
                 return;
             }
             tracing::info!("restart_for_update: requesting orderly quit to apply staged update");
-            self.update_status = "Installing update and restarting…".into();
+            self.update_status = tr_ui("Installing update and restarting…").into();
             crate::updates::restart();
             app.quit();
         }
@@ -896,11 +897,11 @@ impl CompanionState {
                 match result {
                     Ok((Some(dir), _)) => {
                         crate::install::configure(&mut s.cfg_snapshot.voice, &dir, model);
-                        s.activate_speech_model("installed and active");
+                        s.activate_speech_model(tr_ui("installed and active"));
                     }
                     Ok((None, Some(model_path))) => {
                         s.cfg_snapshot.voice.stt_model_path = model_path.to_string_lossy().into_owned();
-                        s.activate_speech_model("installed and active");
+                        s.activate_speech_model(tr_ui("installed and active"));
                     }
                     Ok((None, None)) => {}
                     Err(e) => s.setup_error = Some(format!("{e:#}")),
@@ -1097,7 +1098,7 @@ impl CompanionState {
         self.recording_hotkey = !self.recording_hotkey;
         self.hotkey_error = None;
         if self.recording_hotkey {
-            self.toast = Some("Press your new shortcut combination (Esc to cancel)".into());
+            self.toast = Some(tr_ui("Press your new shortcut combination (Esc to cancel)").into());
         }
     }
 
@@ -1185,7 +1186,7 @@ impl CompanionState {
         self.commit_config(true);
         self.toast = Some(format!(
             "Microphone · {}",
-            device.as_deref().unwrap_or("System default")
+            device.as_deref().unwrap_or(tr_ui("System default"))
         ));
     }
 
@@ -1218,7 +1219,7 @@ impl CompanionState {
                 if let Some(ref deps) = self.deps {
                     deps.new_session_signal.store(true, Ordering::SeqCst);
                 }
-                self.toast = Some("Cleared saved memory, scratchpad, session log, and recent tabs".into());
+                self.toast = Some(tr_ui("Cleared saved memory, scratchpad, session log, and recent tabs").into());
             }
             Err(e) => {
                 self.toast = Some(format!("Could not clear memory: {e:#}"));
@@ -1231,7 +1232,7 @@ impl CompanionState {
             deps.harness.lens.clear();
         }
         self.active_lens_label = None;
-        self.toast = Some("Cleared Dive Lens selection".into());
+        self.toast = Some(tr_ui("Cleared Dive Lens selection").into());
     }
 
     fn check_network_now(&mut self) {
@@ -1304,10 +1305,14 @@ impl CompanionState {
             crate::notch::wake();
         }
         // Headless previews exercise real switches without a live profile.
+        // 语言切换立即生效（tr() 查表是实时的，重设后下一帧界面就是新语言）。
+        // 单元测试并发运行且断言英文文案，不能让 auto 把全局语言切到中文，因此测试构建跳过这里。
+        #[cfg(not(test))]
+        buadive_core::i18n::init(&self.cfg_snapshot.ui_language);
         if save_to_disk && self.deps.is_some() {
             match self.cfg_snapshot.save() {
                 Ok(_) => self.toast = None,
-                Err(e) => self.toast = Some(format!("Save error: {}", e)),
+                Err(e) => self.toast = Some(format!("{} {}", tr_ui("Save error:"), e)),
             }
         }
     }
@@ -1319,7 +1324,7 @@ impl CompanionState {
         let version = self.discovery_version;
         self.discovering_providers = true;
         if live {
-            self.toast = Some("Looking for installed providers…".into());
+            self.toast = Some(tr_ui("Looking for installed providers…").into());
         }
         let last = self.providers.clone();
         deps.runtime.spawn(async move {
@@ -1330,7 +1335,7 @@ impl CompanionState {
                 s.connection_note = None;
                 s.discovering_providers = false;
                 if live {
-                    s.toast = Some("Discovered live subscription models".into());
+                    s.toast = Some(tr_ui("Discovered live subscription models").into());
                 }
             });
         });
@@ -1573,7 +1578,7 @@ fn handle_key_capture(s: &mut CompanionState, ev: &KeyEvent, _tx: &mut Tx) -> bo
     if ev.key == Key::Escape {
         s.recording_hotkey = false;
         s.hotkey_error = None;
-        s.toast = Some("Shortcut recording cancelled".into());
+        s.toast = Some(tr_ui("Shortcut recording cancelled").into());
         return true;
     }
     if matches!(ev.key, Key::Modifier { .. }) {
@@ -1604,22 +1609,22 @@ fn handle_key_capture(s: &mut CompanionState, ev: &KeyEvent, _tx: &mut Tx) -> bo
     let mut parts = Vec::new();
     #[cfg(target_os = "macos")]
     if ev.mods.cmd {
-        parts.push("Cmd".to_string());
+        parts.push(tr_ui("Cmd").to_string());
     }
     if ev.mods.ctrl || (ev.mods.cmd && cfg!(not(target_os = "macos"))) {
-        parts.push("Ctrl".to_string());
+        parts.push(tr_ui("Ctrl").to_string());
     }
     if ev.mods.alt {
-        parts.push("Alt".to_string());
+        parts.push(tr_ui("Alt").to_string());
     }
     if ev.mods.shift {
-        parts.push("Shift".to_string());
+        parts.push(tr_ui("Shift").to_string());
     }
     if parts.is_empty() {
         s.hotkey_error = Some(if cfg!(target_os = "macos") {
-            "Hold Cmd, Ctrl, Option or Shift with the key"
+            tr_ui("Hold Cmd, Ctrl, Option or Shift with the key")
         } else {
-            "Hold Ctrl, Alt or Shift with the key"
+            tr_ui("Hold Ctrl, Alt or Shift with the key")
         }.into());
         return true;
     }
@@ -1681,7 +1686,7 @@ pub fn run_rune_companion(deps: Arc<AppDeps>) {
         fonts: FONTS,
         families: FAMILIES,
         ..AppSpec::new(
-            "BUA Dive",
+            tr_ui("BUA Dive"),
             (1140.0, 720.0),
             CompanionState::preview_demo,
             view,
@@ -1975,12 +1980,12 @@ pub fn render_headless_snap(out_path: &str, tab: ActiveTab, screen: &str) -> any
             state.tab = ActiveTab::Models;
             state.settings_page = 3;
             state.adding_account = Some(ProviderKind::Codex);
-            state.account_name = TextEdit::new("Work");
+            state.account_name = TextEdit::new(tr_ui("Work"));
         }
         "accounts" => {
             state.tab = ActiveTab::Models;
             state.settings_page = 3;
-            state.cfg_snapshot.add_account(ProviderKind::Codex, "Work", "gpt-6-luna")?;
+            state.cfg_snapshot.add_account(ProviderKind::Codex, tr_ui("Work"), "gpt-6-luna")?;
             if let Some(p) = state.providers.iter_mut().find(|p| p.kind == ProviderKind::Codex) {
                 p.signed_in = Some(false);
             }
@@ -2021,7 +2026,7 @@ pub fn render_headless_snap(out_path: &str, tab: ActiveTab, screen: &str) -> any
     let scale = 1.5f32;
     let (w_pt, h_pt, scale) = match std::env::var("BUADIVE_SNAP_SIZE") {
         Ok(value) => {
-            let (w, h) = value.split_once('x').ok_or_else(|| anyhow::anyhow!("Expected WIDTHxHEIGHT"))?;
+            let (w, h) = value.split_once('x').ok_or_else(|| anyhow::anyhow!(tr_ui("Expected WIDTHxHEIGHT")))?;
             (w.parse::<u16>()?.clamp(240, 3840) as f32, h.parse::<u16>()?.clamp(200, 2160) as f32, 1.0f32)
         }
         Err(_) => (w_pt, h_pt, scale),
@@ -2148,7 +2153,7 @@ mod tests {
     fn deepinfra_and_opencode_go_are_openai_compatible_presets() {
         for (label, host, path) in [
             ("DeepInfra", "api.deepinfra.com", "/v1/openai"),
-            ("OpenCode Go", "opencode.ai", "/inference/go/openai/v1"),
+            (tr_ui("OpenCode Go"), "opencode.ai", "/inference/go/openai/v1"),
         ] {
             let url = providers::openai::PRESETS.iter().find(|(l, _)| *l == label).unwrap().1;
             let parsed = reqwest::Url::parse(url).unwrap();
@@ -2402,10 +2407,10 @@ mod tests {
     #[test]
     fn provider_model_and_microphone_menus_open_above_settings() {
         for (label, page) in [
-            ("Provider", 0),
-            ("Model", 0),
-            ("Input device", 1),
-            ("Legacy models", 1),
+            (tr_ui("Provider"), 0),
+            (tr_ui("Model"), 0),
+            (tr_ui("Input device"), 1),
+            (tr_ui("Legacy models"), 1),
         ] {
             let mut state = CompanionState::preview_demo();
             state.tab = ActiveTab::Models;
