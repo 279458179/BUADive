@@ -22,8 +22,8 @@ use buadive_agent::{
     AgentHarness, TestMode, ToolExecutor,
 };
 use buadive_core::{
-    AppConfig, NetworkMonitor, ProviderKind, ReasoningEffort, SteerEvent, SteerSignal, SteeringHub,
-    TraceStore,
+    AppConfig, NetworkMonitor, ProviderKind, ReasoningEffort, SpeechModel, SteerEvent, SteerSignal,
+    SteeringHub, TraceStore,
 };
 use buadive_cursor::{AppCatalog, CursorAnimator};
 use buadive_providers::{probe_all_providers, ProviderEngine};
@@ -105,6 +105,11 @@ enum Commands {
         wav: Option<String>,
         #[arg(long)]
         model: Option<String>,
+    },
+    /// Install and enable a local speech recognition model
+    InstallVoice {
+        #[arg(long, value_parser = parse_voice_model)]
+        model: SpeechModel,
     },
     /// Benchmark local sub-1B CPU reflex model (`Dive-Reflex-0.6B`) against the live foreground window
     TestReflex {
@@ -213,6 +218,13 @@ enum Commands {
     },
 }
 
+fn parse_voice_model(value: &str) -> std::result::Result<SpeechModel, String> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "qwen3" => Ok(SpeechModel::Qwen3Asr),
+        _ => Err("unsupported speech model; supported values: qwen3".to_string()),
+    }
+}
+
 fn main() -> Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -290,6 +302,7 @@ fn main() -> Result<()> {
         Commands::UiaDump { max_nodes } => rt.block_on(run_uia_dump(max_nodes)),
         Commands::Providers { discover } => rt.block_on(run_providers_probe(discover)),
         Commands::TestStt { wav, model } => run_test_stt(wav, model),
+        Commands::InstallVoice { model } => rt.block_on(run_install_voice(model)),
         Commands::TestReflex { goal, partial } => rt.block_on(run_test_reflex(goal, partial)),
         Commands::TestOnejev { goal, install, vision } => {
             rt.block_on(run_test_onejev(goal, install, vision))
@@ -978,6 +991,25 @@ async fn run_providers_probe(discover: bool) -> Result<()> {
     Ok(())
 }
 
+async fn run_install_voice(model: SpeechModel) -> Result<()> {
+    let dir = install::folder()?;
+    println!("Installing {} into {}", model.label(), dir.display());
+    dependencies::speech_runtime().await?;
+    let mut last_percent = None;
+    install::download(&dir, model, |percent| {
+        if last_percent != Some(percent) {
+            println!("Progress: {percent}%");
+            last_percent = Some(percent);
+        }
+    })
+    .await?;
+    let mut cfg = AppConfig::load();
+    install::configure(&mut cfg.voice, &dir, model);
+    cfg.save()?;
+    println!("Installed and enabled {} ({})", model.label(), model.file_name());
+    Ok(())
+}
+
 fn run_test_stt(wav_path: Option<String>, model_override: Option<String>) -> Result<()> {
     let mut cfg = AppConfig::load();
     if let Some(m) = model_override {
@@ -1222,4 +1254,25 @@ async fn run_test_suite(
         anyhow::bail!("One or more test suite cases failed");
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn install_voice_accepts_qwen3_model() {
+        let parsed = Cli::try_parse_from(["buadive", "install-voice", "--model", "qwen3"]);
+        let cli = parsed.expect("install-voice should parse");
+        assert!(matches!(
+            cli.command,
+            Some(Commands::InstallVoice { model: SpeechModel::Qwen3Asr })
+        ));
+    }
+
+    #[test]
+    fn install_voice_rejects_unknown_model() {
+        let parsed = Cli::try_parse_from(["buadive", "install-voice", "--model", "unknown"]);
+        assert!(parsed.is_err(), "unknown speech model must be rejected");
+    }
 }
