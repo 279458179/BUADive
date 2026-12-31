@@ -217,7 +217,7 @@ pub(super) fn panel(s: &CompanionState, k: &Kit) -> El {
             let name = if *kind == ProviderKind::OpenAiByok {
                 tr_ui("OpenAI compatible")
             } else {
-                kind.display_name()
+                tr_ui(kind.display_name())
             };
             drivers = drivers.child(
                 Button::new(name)

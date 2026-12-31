@@ -106,9 +106,10 @@ enum Commands {
         #[arg(long)]
         model: Option<String>,
     },
-    /// Install and enable a local speech recognition model
+    /// 下载并安装本地语音识别包（transcribe.cpp + Silero VAD + 选定的模型，默认中文 Qwen3-ASR）
     InstallVoice {
-        #[arg(long, value_parser = parse_voice_model)]
+        /// 模型：qwen3 / cohere / moonshine / gigaam / whisper / parakeet
+        #[arg(long, default_value = "qwen3", value_parser = parse_voice_model)]
         model: SpeechModel,
     },
     /// Benchmark local sub-1B CPU reflex model (`Dive-Reflex-0.6B`) against the live foreground window
@@ -133,12 +134,6 @@ enum Commands {
     TestMic {
         #[arg(long, default_value_t = 1500)]
         ms: u64,
-    },
-    /// 下载并安装本地语音识别包（transcribe.cpp + Silero VAD + 选定的模型，默认中文 Qwen3-ASR）
-    InstallVoice {
-        /// 模型：qwen3 / cohere / moonshine / gigaam / whisper / parakeet
-        #[arg(long, default_value = "qwen3")]
-        model: String,
     },
     /// Run built-in Sandbox & Live Computer benchmark suite
     TestSuite {
@@ -220,8 +215,16 @@ enum Commands {
 
 fn parse_voice_model(value: &str) -> std::result::Result<SpeechModel, String> {
     match value.trim().to_ascii_lowercase().as_str() {
-        "qwen3" => Ok(SpeechModel::Qwen3Asr),
-        _ => Err("unsupported speech model; supported values: qwen3".to_string()),
+        "qwen3" | "qwen3-asr" => Ok(SpeechModel::Qwen3Asr),
+        "cohere" => Ok(SpeechModel::Cohere2Nano),
+        "moonshine" => Ok(SpeechModel::Moonshine),
+        "gigaam" => Ok(SpeechModel::GigaAm),
+        "whisper" => Ok(SpeechModel::WhisperUrdu),
+        "parakeet" => Ok(SpeechModel::ParakeetUltra),
+        _ => Err(
+            "unsupported speech model; supported values: qwen3, cohere, moonshine, gigaam, whisper, parakeet"
+                .to_string(),
+        ),
     }
 }
 
@@ -311,33 +314,6 @@ fn main() -> Result<()> {
             println!("{}", buadive_voice::probe_microphone(ms)?);
             Ok(())
         }
-        Commands::InstallVoice { model } => rt.block_on(async move {
-            let m = match model.to_ascii_lowercase().as_str() {
-                "qwen3" | "qwen3-asr" => buadive_core::SpeechModel::Qwen3Asr,
-                "cohere" => buadive_core::SpeechModel::Cohere2Nano,
-                "moonshine" => buadive_core::SpeechModel::Moonshine,
-                "gigaam" => buadive_core::SpeechModel::GigaAm,
-                "whisper" => buadive_core::SpeechModel::WhisperUrdu,
-                "parakeet" => buadive_core::SpeechModel::ParakeetUltra,
-                other => anyhow::bail!("unknown model {other}"),
-            };
-            let dir = crate::install::folder()?;
-            println!("Installing voice pack ({}) into {}", m.label(), dir.display());
-            let mut last = 255u8;
-            crate::install::download(&dir, m, |p| {
-                if p / 10 != last / 10 {
-                    last = p;
-                    println!("  {p}%");
-                }
-            }).await?;
-            let mut cfg = AppConfig::load();
-            crate::install::configure(&mut cfg.voice, &dir, m);
-            println!("Voice pack ready:");
-            println!("  runtime : {}", cfg.voice.transcribe_dll_path);
-            println!("  model   : {}", cfg.voice.stt_model_path);
-            println!("  vad     : {}", cfg.voice.vad_model_path);
-            Ok(())
-        }),
         Commands::TestSuite {
             mode,
             provider,
@@ -1264,6 +1240,16 @@ mod tests {
     fn install_voice_accepts_qwen3_model() {
         let parsed = Cli::try_parse_from(["buadive", "install-voice", "--model", "qwen3"]);
         let cli = parsed.expect("install-voice should parse");
+        assert!(matches!(
+            cli.command,
+            Some(Commands::InstallVoice { model: SpeechModel::Qwen3Asr })
+        ));
+    }
+
+    #[test]
+    fn install_voice_defaults_to_qwen3() {
+        let cli = Cli::try_parse_from(["buadive", "install-voice"])
+            .expect("install-voice should default to qwen3");
         assert!(matches!(
             cli.command,
             Some(Commands::InstallVoice { model: SpeechModel::Qwen3Asr })

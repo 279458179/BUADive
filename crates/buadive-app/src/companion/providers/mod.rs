@@ -86,10 +86,10 @@ pub(super) fn build_byok_config_section(s: &CompanionState, k: &Kit, stack: bool
     let key_input = TextInput::new(key_edit)
         .secure()
         .width(None)
-        .placeholder(spec.key_placeholder)
+        .placeholder(tr_ui(spec.key_placeholder))
         .on_edit(move |s: &mut CompanionState| key_edit_mut(s))
         .on_blur(|s: &mut CompanionState, _| s.commit_config(true))
-        .label(spec.key_label)
+        .label(tr_ui(spec.key_label))
         .build(k);
 
     let url_input = if let Some(note) = spec.url_note {
@@ -128,7 +128,7 @@ pub(super) fn build_byok_config_section(s: &CompanionState, k: &Kit, stack: bool
                         .shrink()
                         .min_w(0.0)
                         .gap(4.0)
-                        .child(field_label(spec.key_label))
+                        .child(field_label(tr_ui(spec.key_label)))
                         .child(key_input),
                 )
                 .child(
@@ -137,7 +137,7 @@ pub(super) fn build_byok_config_section(s: &CompanionState, k: &Kit, stack: bool
                         .shrink()
                         .min_w(0.0)
                         .gap(4.0)
-                        .child(field_label(spec.endpoint_label))
+                        .child(field_label(tr_ui(spec.endpoint_label)))
                         .child(url_input),
                 ),
         )

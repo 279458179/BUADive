@@ -159,7 +159,7 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
         .unwrap_or(0);
 
     let providers = Select::options("provider-picker", ProviderKind::all().iter()
-        .map(|p| SelectOption::new(p.id(), p.short_name())))
+        .map(|p| SelectOption::new(p.id(), tr_ui(p.short_name()))))
         .label(tr_ui("Provider")).current(Some(s.cfg_snapshot.provider.id()))
         .appearance(SelectAppearance::Field).fill().match_trigger_width().control_size(ControlSize::Large)
         .open_state(&s.provider_picker, |s: &mut CompanionState| &mut s.provider_picker)

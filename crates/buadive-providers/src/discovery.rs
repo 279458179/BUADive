@@ -1,6 +1,6 @@
 use crate::cli_version::{CliVersion, OutdatedCli, check_version};
 use crate::types::{ModelInfo, ProviderStatus};
-use buadive_core::ProviderKind;
+use buadive_core::{i18n::tr_static as tr_ui, ProviderKind};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -466,8 +466,8 @@ async fn account_status(
 
     ProviderStatus {
         id: kind.id().to_string(),
-        label: kind.display_name().to_string(),
-        short_label: kind.short_name().to_string(),
+        label: tr_ui(kind.display_name()).to_string(),
+        short_label: tr_ui(kind.short_name()).to_string(),
         command: command.to_string(),
         executable_path: exe.map(|p| p.to_string_lossy().to_string()),
         installed,
