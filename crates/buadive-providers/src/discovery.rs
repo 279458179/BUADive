@@ -75,6 +75,7 @@ pub fn command_for_provider(kind: &ProviderKind) -> &'static str {
         ProviderKind::Kiro => "kiro-cli",
         ProviderKind::Pi => "pi",
         ProviderKind::OpenAiByok => "http",
+        ProviderKind::CustomByok => "http",
         ProviderKind::AnthropicByok => "http",
         ProviderKind::FreebuffByok => "node",
         ProviderKind::GeminiByok => "http",
@@ -92,6 +93,7 @@ pub fn login_command_for_provider(kind: &ProviderKind) -> &'static str {
         ProviderKind::Kiro => "kiro-cli login",
         ProviderKind::Pi => "pi login",
         ProviderKind::OpenAiByok => "Set OpenAI API key in Settings",
+        ProviderKind::CustomByok => "Set Custom channel API key in Settings",
         ProviderKind::AnthropicByok => "Set Anthropic API key in Settings",
         ProviderKind::FreebuffByok => "Set Codebuff API key in Settings",
         ProviderKind::GeminiByok => "Set Gemini API key in Settings",
@@ -109,7 +111,7 @@ pub fn protocol_for_provider(kind: &ProviderKind) -> &'static str {
         ProviderKind::Grok => "grok-session",
         ProviderKind::Pi => "pi-cli",
         ProviderKind::FreebuffByok => "codebuff-sdk",
-        ProviderKind::OpenAiByok | ProviderKind::AnthropicByok | ProviderKind::GeminiByok => {
+        ProviderKind::OpenAiByok | ProviderKind::CustomByok | ProviderKind::AnthropicByok | ProviderKind::GeminiByok => {
             "byok-http-sse"
         }
     }
@@ -204,6 +206,7 @@ pub fn fallback_models(kind: &ProviderKind) -> Vec<ModelInfo> {
             ModelInfo { id: "gpt-4.1".into(), name: "GPT-4.1".into(), description: "".into(), supported_efforts: effort_none() },
             ModelInfo { id: "gpt-4o-mini".into(), name: "GPT-4o Mini".into(), description: "".into(), supported_efforts: effort_none() },
         ],
+        ProviderKind::CustomByok => Vec::new(),
         ProviderKind::AnthropicByok => vec![
             ModelInfo { id: "claude-opus-5-6".into(), name: "Claude Opus 5.6".into(), description: "".into(), supported_efforts: effort_none() },
             ModelInfo { id: "claude-sonnet-5-6".into(), name: "Claude Sonnet 5.6".into(), description: "".into(), supported_efforts: effort_none() },
@@ -442,7 +445,7 @@ async fn account_status(
         ProviderKind::Claude => (true, vec!["none".into(), "low".into(), "medium".into(), "high".into(), "xhigh".into()]),
         ProviderKind::Grok => (true, vec!["none".into(), "low".into(), "medium".into(), "high".into(), "xhigh".into()]),
         ProviderKind::OpenCode | ProviderKind::Pi => (true, vec!["none".into(), "low".into(), "medium".into(), "high".into()]),
-        ProviderKind::OpenAiByok | ProviderKind::GeminiByok => (true, vec!["none".into(), "low".into(), "medium".into(), "high".into(), "xhigh".into()]),
+        ProviderKind::OpenAiByok | ProviderKind::CustomByok | ProviderKind::GeminiByok => (true, vec!["none".into(), "low".into(), "medium".into(), "high".into(), "xhigh".into()]),
         _ => (false, vec![]),
     };
     let supports_vision = !matches!(kind, ProviderKind::Grok | ProviderKind::Kiro | ProviderKind::Pi);

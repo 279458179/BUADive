@@ -347,9 +347,10 @@ pub async fn run_byok_turn(
 
     let raw_text = match kind {
         ProviderKind::FreebuffByok => crate::freebuff::send(byok, req, &[]).await?.0,
-        ProviderKind::OpenAiByok => {
+        ProviderKind::OpenAiByok | ProviderKind::CustomByok => {
             if byok.openai_api_key.trim().is_empty() {
-                return Err(anyhow!("OpenAI API key is empty — set it in Settings"));
+                let label = if *kind == ProviderKind::CustomByok { "Custom channel" } else { "OpenAI" };
+                return Err(anyhow!("{label} API key is empty — set it in Settings"));
             }
             let base = if byok.openai_base_url.trim().is_empty() {
                 "https://api.openai.com/v1"
@@ -505,10 +506,14 @@ pub async fn test_byok_connection(
         .build()?;
 
     match kind {
-        ProviderKind::OpenAiByok => {
+        ProviderKind::OpenAiByok | ProviderKind::CustomByok => {
             let key = byok.openai_api_key.trim();
             if key.is_empty() {
-                return Err(anyhow!("Enter an OpenAI API key first"));
+                return Err(anyhow!(if *kind == ProviderKind::CustomByok {
+                    "Enter a Custom channel API key first"
+                } else {
+                    "Enter an OpenAI API key first"
+                }));
             }
             let base = if byok.openai_base_url.trim().is_empty() {
                 "https://api.openai.com/v1"

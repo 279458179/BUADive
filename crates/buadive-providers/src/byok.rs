@@ -165,7 +165,7 @@ impl WarmByokClient {
         };
         let empty: Vec<(String, String)> = Vec::new();
         let (raw_text, _) = match kind {
-            ProviderKind::OpenAiByok => {
+            ProviderKind::OpenAiByok | ProviderKind::CustomByok => {
                 let session = format!("ses_{}", uuid::Uuid::new_v4().simple());
                 self.send_openai(byok, &req, &empty, &session, None).await?
             }
@@ -205,7 +205,7 @@ impl WarmByokClient {
 
         let fut = async {
             match kind {
-                ProviderKind::OpenAiByok => {
+                ProviderKind::OpenAiByok | ProviderKind::CustomByok => {
                     self.send_openai(byok, req, &history, &session_id, delta_tx.as_ref()).await
                 }
                 ProviderKind::AnthropicByok => {
@@ -259,7 +259,7 @@ impl WarmByokClient {
     ) -> Result<(String, String)> {
         let key = byok.openai_api_key.trim();
         if key.is_empty() {
-            return Err(anyhow!("OpenAI API key is empty — set it in Settings"));
+            return Err(anyhow!("API key is empty — set it in Settings"));
         }
         let base = if byok.openai_base_url.trim().is_empty() {
             "https://api.openai.com/v1"
@@ -1002,6 +1002,63 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(r.raw_text, "{\"done\":\"abc\"}");
+    }
+
+    #[tokio::test]
+    async fn custom_channel_uses_openai_compatible_chat_endpoint() {
+        let kind = ProviderKind::from_id("custom")
+            .expect("custom provider should be recognized");
+        let sse = "data: {\"choices\":[{\"delta\":{\"content\":\"{\\\"done\\\":\\\"ok\\\"}\"}}]}\n\ndata: [DONE]\n\n".to_string();
+        let (base, srv) = spawn_mock_http(vec![("text/event-stream", sse)]).await;
+        let cfg = ByokConfig {
+            openai_api_key: "custom-secret".into(),
+            openai_base_url: format!("{base}/v1"),
+            ..Default::default()
+        };
+        let req = TurnRequest {
+            system_prompt: String::new(),
+            prompt: "Go".into(),
+            images: vec![],
+            model: "custom-model".into(),
+            effort: ReasoningEffort::Low,
+            codex_fast: false,
+            new_session: true,
+        };
+        let reply = WarmByokClient::new()
+            .send_turn(&kind, &cfg, &req, None)
+            .await
+            .unwrap();
+        assert_eq!(reply.raw_text, "{\"done\":\"ok\"}");
+        let reqs = srv.await.unwrap();
+        assert!(reqs[0].starts_with("POST /v1/chat/completions "), "{}", reqs[0]);
+        assert!(reqs[0].to_ascii_lowercase().contains("authorization: bearer custom-secret"));
+        assert!(reqs[0].contains("\"model\":\"custom-model\""));
+    }
+
+    #[tokio::test]
+    async fn custom_channel_connection_test_uses_custom_base_url() {
+        let kind = ProviderKind::from_id("custom")
+            .expect("custom provider should be recognized");
+        let (base, srv) = spawn_mock_http(vec![(
+            "application/json",
+            r#"{"data":[{"id":"custom-model"}]}"#.into(),
+        )])
+        .await;
+        let cfg = ByokConfig {
+            openai_api_key: "custom-secret".into(),
+            openai_base_url: format!("{base}/v1"),
+            ..Default::default()
+        };
+        let status = crate::test_byok_connection(&kind, &cfg, "custom-model")
+            .await
+            .unwrap();
+        assert!(status.contains("1 models visible"), "{status}");
+        let reqs = srv.await.unwrap();
+        assert!(
+            reqs[0].starts_with("GET /v1/models HTTP/1.1"),
+            "{}",
+            reqs[0]
+        );
     }
 
     #[tokio::test]

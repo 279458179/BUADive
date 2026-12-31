@@ -29,7 +29,7 @@ impl ModelPromptProfile {
         let m = model.trim().to_ascii_lowercase();
         let is_low = matches!(effort, ReasoningEffort::None | ReasoningEffort::Low);
 
-        if m.contains("luna") || (matches!(provider, ProviderKind::Codex | ProviderKind::OpenAiByok) && is_low && (m.contains("mini") || m.contains("nano") || m.contains("gpt-6"))) {
+        if m.contains("luna") || (matches!(provider, ProviderKind::Codex | ProviderKind::OpenAiByok | ProviderKind::CustomByok) && is_low && (m.contains("mini") || m.contains("nano") || m.contains("gpt-6"))) {
             return Self {
                 family: ModelFamily::Gpt6LunaLow,
                 label: "GPT-6 Luna Low",

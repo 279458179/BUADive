@@ -8,6 +8,7 @@ use buadive_core::i18n::tr_static as tr_ui;
 use super::*;
 
 mod anthropic;
+mod custom;
 mod freebuff;
 mod gemini;
 pub(super) mod openai;
@@ -30,6 +31,7 @@ struct ByokUi {
 fn provider_ui(kind: &ProviderKind) -> Option<&'static ByokUi> {
     let ui = match kind {
         ProviderKind::OpenAiByok => &openai::UI,
+        ProviderKind::CustomByok => &custom::UI,
         ProviderKind::AnthropicByok => &anthropic::UI,
         ProviderKind::GeminiByok => &gemini::UI,
         ProviderKind::FreebuffByok => &freebuff::UI,

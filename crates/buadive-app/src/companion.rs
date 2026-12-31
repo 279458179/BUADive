@@ -1284,9 +1284,7 @@ impl CompanionState {
         self.cfg_snapshot.normalize_model_variant();
         self.model_edit = TextEdit::new(&self.cfg_snapshot.model);
         self.cfg_snapshot.save_model();
-        let api = self.cfg_snapshot.accounts.iter_mut()
-            .find(|a| a.kind.is_byok() && a.kind == self.cfg_snapshot.provider && a.selected)
-            .map_or(&mut self.cfg_snapshot.byok, |a| &mut a.api);
+        let api = self.cfg_snapshot.api_mut();
         api.openai_api_key = self.openai_key_edit.text.trim().to_string();
         api.openai_base_url = self.openai_url_edit.text.trim().to_string();
         api.anthropic_api_key = self.anthropic_key_edit.text.trim().to_string();
@@ -2164,6 +2162,24 @@ mod tests {
         // The already-shipped presets stay untouched.
         assert!(providers::openai::PRESETS.iter().any(|(l, u)| *l == "Groq (Fast)" && u.contains("api.groq.com")));
         assert!(providers::openai::PRESETS.iter().any(|(l, u)| *l == "OpenRouter" && u.contains("openrouter.ai")));
+    }
+
+    #[test]
+    fn custom_channel_edits_save_to_its_own_api_configuration() {
+        let mut state = CompanionState::preview_demo();
+        state.cfg_snapshot.provider = ProviderKind::CustomByok;
+        state.model_edit = TextEdit::new("custom-model");
+        state.openai_key_edit = TextEdit::new("custom-key");
+        state.openai_url_edit = TextEdit::new("https://custom.example/v1");
+        state.commit_config(false);
+        assert_eq!(state.cfg_snapshot.model, "custom-model");
+        assert_eq!(state.cfg_snapshot.custom.openai_api_key, "custom-key");
+        assert_eq!(
+            state.cfg_snapshot.custom.openai_base_url,
+            "https://custom.example/v1"
+        );
+        assert_eq!(state.cfg_snapshot.byok.openai_api_key, "");
+        assert_eq!(state.cfg_snapshot.byok.openai_base_url, "");
     }
 
     #[test]

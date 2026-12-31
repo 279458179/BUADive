@@ -137,7 +137,7 @@ impl ProviderEngine {
             ProviderKind::Kiro => Some("Starting Kiro CLI…"),
             ProviderKind::Grok => Some("Starting Grok CLI…"),
             ProviderKind::Pi => Some("Starting Pi CLI…"),
-            ProviderKind::OpenAiByok | ProviderKind::AnthropicByok | ProviderKind::GeminiByok | ProviderKind::FreebuffByok => None,
+            ProviderKind::OpenAiByok | ProviderKind::CustomByok | ProviderKind::AnthropicByok | ProviderKind::GeminiByok | ProviderKind::FreebuffByok => None,
         }
     }
 

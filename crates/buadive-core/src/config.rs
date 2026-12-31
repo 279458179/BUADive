@@ -14,6 +14,7 @@ pub enum ProviderKind {
     Kiro,
     Pi,
     OpenAiByok,
+    CustomByok,
     AnthropicByok,
     GeminiByok,
     FreebuffByok,
@@ -44,6 +45,7 @@ impl ProviderKind {
             ProviderKind::Kiro,
             ProviderKind::Pi,
             ProviderKind::OpenAiByok,
+            ProviderKind::CustomByok,
             ProviderKind::AnthropicByok,
             ProviderKind::GeminiByok,
             ProviderKind::FreebuffByok,
@@ -61,6 +63,7 @@ impl ProviderKind {
             ProviderKind::Kiro => "kiro",
             ProviderKind::Pi => "pi",
             ProviderKind::OpenAiByok => "openai-byok",
+            ProviderKind::CustomByok => "custom-byok",
             ProviderKind::AnthropicByok => "anthropic-byok",
             ProviderKind::GeminiByok => "gemini-byok",
             ProviderKind::FreebuffByok => "freebuff-byok",
@@ -78,6 +81,7 @@ impl ProviderKind {
             ProviderKind::Kiro => "Kiro",
             ProviderKind::Pi => "Pi",
             ProviderKind::OpenAiByok => "OpenAI (BYOK)",
+            ProviderKind::CustomByok => "Custom channel",
             ProviderKind::AnthropicByok => "Anthropic (BYOK)",
             ProviderKind::GeminiByok => "Gemini (BYOK)",
             ProviderKind::FreebuffByok => "Freebuff (Codebuff SDK)",
@@ -95,6 +99,7 @@ impl ProviderKind {
             ProviderKind::Kiro => "Kiro",
             ProviderKind::Pi => "Pi",
             ProviderKind::OpenAiByok => "OpenAI",
+            ProviderKind::CustomByok => "Custom",
             ProviderKind::AnthropicByok => "Anthropic",
             ProviderKind::GeminiByok => "Gemini",
             ProviderKind::FreebuffByok => "Freebuff",
@@ -112,6 +117,7 @@ impl ProviderKind {
             "kiro" => Some(ProviderKind::Kiro),
             "pi" => Some(ProviderKind::Pi),
             "openai" | "openai-byok" => Some(ProviderKind::OpenAiByok),
+            "custom" | "custom-byok" | "custom-channel" => Some(ProviderKind::CustomByok),
             "anthropic" | "anthropic-byok" => Some(ProviderKind::AnthropicByok),
             "freebuff" | "freebuff-byok" => Some(ProviderKind::FreebuffByok),
             "gemini" | "gemini-byok" => Some(ProviderKind::GeminiByok),
@@ -122,7 +128,7 @@ impl ProviderKind {
     pub fn is_byok(&self) -> bool {
         matches!(
             self,
-            ProviderKind::OpenAiByok | ProviderKind::AnthropicByok | ProviderKind::GeminiByok | ProviderKind::FreebuffByok
+            ProviderKind::OpenAiByok | ProviderKind::CustomByok | ProviderKind::AnthropicByok | ProviderKind::GeminiByok | ProviderKind::FreebuffByok
         )
     }
 
@@ -772,6 +778,9 @@ pub struct AppConfig {
     #[serde(default)]
     pub jev_navigation: bool,
     pub byok: ByokConfig,
+    /// Credentials for the standalone OpenAI-compatible Custom channel.
+    #[serde(default)]
+    pub custom: ByokConfig,
     /// 界面语言："auto"（跟随系统，中文系统→简体中文）/ "zh-CN" / "en"
     #[serde(default = "default_ui_language")]
     pub ui_language: String,
@@ -827,6 +836,7 @@ impl Default for AppConfig {
             #[cfg(target_os = "linux")]
             jev_navigation: false,
             byok: ByokConfig::default(),
+            custom: ByokConfig::default(),
             ui_language: default_ui_language(),
         }
     }
@@ -898,10 +908,20 @@ impl AppConfig {
     }
 
     pub fn api(&self) -> &ByokConfig {
+        if self.provider == ProviderKind::CustomByok {
+            return self
+                .account(&self.provider)
+                .filter(|a| a.kind.is_byok())
+                .map_or(&self.custom, |a| &a.api);
+        }
         self.account(&self.provider).filter(|a| a.kind.is_byok()).map_or(&self.byok, |a| &a.api)
     }
 
     pub fn api_mut(&mut self) -> &mut ByokConfig {
+        if self.provider == ProviderKind::CustomByok {
+            let account = self.accounts.iter_mut().find(|a| a.kind.is_byok() && a.kind == self.provider && a.selected);
+            return account.map_or(&mut self.custom, |a| &mut a.api);
+        }
         let account = self.accounts.iter_mut().find(|a| a.kind.is_byok() && a.kind == self.provider && a.selected);
         account.map_or(&mut self.byok, |a| &mut a.api)
     }
@@ -1174,6 +1194,47 @@ mod tests {
         let c: AppConfig = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
         assert!(c.api().openai_api_key.is_empty());
         assert_eq!(c.account_id(&ProviderKind::Codex), id);
+    }
+
+    #[test]
+    fn custom_channel_keeps_its_own_api_configuration() {
+        let mut cfg = AppConfig::default();
+        cfg.provider = ProviderKind::from_id("custom")
+            .expect("custom provider should be recognized");
+        cfg.byok.openai_api_key = "builtin-openai-key".into();
+        cfg.byok.openai_base_url = "https://api.openai.com/v1".into();
+        cfg.api_mut().openai_api_key = "custom-gateway-key".into();
+        cfg.api_mut().openai_base_url = "https://gateway.example/v1".into();
+        assert_eq!(cfg.byok.openai_api_key, "builtin-openai-key");
+        assert_eq!(cfg.byok.openai_base_url, "https://api.openai.com/v1");
+        let reloaded: AppConfig =
+            serde_json::from_str(&serde_json::to_string(&cfg).unwrap()).unwrap();
+        assert_eq!(reloaded.api().openai_api_key, "custom-gateway-key");
+        assert_eq!(reloaded.api().openai_base_url, "https://gateway.example/v1");
+    }
+
+    #[test]
+    fn custom_channel_accounts_select_separate_models_and_endpoints() {
+        let kind = ProviderKind::from_id("custom")
+            .expect("custom provider should be recognized");
+        let mut cfg = AppConfig::default();
+        cfg.add_account(kind.clone(), "Gateway A", "model-a").unwrap();
+        let a = cfg.account_id(&kind).unwrap();
+        cfg.accounts
+            .iter_mut()
+            .find(|account| account.id == a)
+            .unwrap()
+            .api
+            .openai_base_url = "https://gateway-a.example/v1".into();
+        cfg.add_account(kind.clone(), "Gateway B", "model-b").unwrap();
+        let b = cfg.account_id(&kind).unwrap();
+        assert_ne!(a, b);
+        cfg.select_account(kind.clone(), Some(a), "unused");
+        assert_eq!(cfg.model, "model-a");
+        assert_eq!(cfg.api().openai_base_url, "https://gateway-a.example/v1");
+        cfg.select_account(kind.clone(), Some(b), "unused");
+        assert_eq!(cfg.model, "model-b");
+        assert_eq!(cfg.api().openai_base_url, "");
     }
 
     #[test]

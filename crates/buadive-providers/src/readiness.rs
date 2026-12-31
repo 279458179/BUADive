@@ -50,7 +50,7 @@ fn endpoint_fingerprint(kind: &ProviderKind, byok: &ByokConfig) -> u64 {
     let mut h = DefaultHasher::new();
     kind.id().hash(&mut h);
     match kind {
-        ProviderKind::OpenAiByok => {
+        ProviderKind::OpenAiByok | ProviderKind::CustomByok => {
             byok.openai_base_url.trim().hash(&mut h);
             byok.openai_api_key.trim().hash(&mut h);
         }
